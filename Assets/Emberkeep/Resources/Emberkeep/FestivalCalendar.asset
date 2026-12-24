@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2148d918208384638b4eff747ab404fc, type: 3}
+  m_Name: FestivalCalendar
+  m_EditorClassIdentifier: Assembly-CSharp::Emberkeep.FestivalCalendar
+  mode: -1
+  events:
+  - theme: 1
+    startMonth: 12
+    startDay: 20
+    endMonth: 1
+    endDay: 2
+  - theme: 2
+    startMonth: 3
+    startDay: 20
+    endMonth: 4
+    endDay: 12
+  - theme: 3
+    startMonth: 10
+    startDay: 20
+    endMonth: 10
+    endDay: 31

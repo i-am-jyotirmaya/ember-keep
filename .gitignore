@@ -1,0 +1,34 @@
+# Unity and IDE generated files
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/UserSettings/
+/.vs/
+/.idea/
+/.utmp/
+/*.csproj
+/*.sln
+/*.slnx
+*.user
+.DS_Store
+
+# Local backups, builds, and signing material
+/Backups/
+/Builds/
+/build/
+*.apk
+*.aab
+*.ipa
+*.jks
+*.keystore
+*.p12
+*.p8
+
+# Local Firebase and environment files
+/.firebase/
+/hosting-dist/
+firebase-debug*.log
+.env
+.env.*
+!.env.example

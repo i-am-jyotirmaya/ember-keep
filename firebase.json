@@ -1,0 +1,8 @@
+{
+  "hosting": {
+    "site": "little-havoc-games",
+    "public": "hosting-dist",
+    "cleanUrls": true,
+    "predeploy": ["node Tools/prepare-hosting.mjs"]
+  }
+}

@@ -1,0 +1,22 @@
+{
+    "mode": "LocalTest",
+    "privacyRevision": 1,
+    "privacyUrl": "https://little-havoc-games.web.app/ember-keep/privacy-policy",
+    "releaseVerified": false,
+    "privacyVerified": false,
+    "sdkVerified": false,
+    "contextualVerified": false,
+    "shortInventoryVerified": false,
+    "reviewUntilUtc": 0,
+    "reviewedChain": "",
+    "familyDeliveryPermitted": false,
+    "familyInventoryVerified": false,
+    "familyInterstitialId": "",
+    "rewarded": true,
+    "automatic": true,
+    "shortBreaks": true,
+    "androidAppKey": "",
+    "rewardedId": "",
+    "interstitialId": "",
+    "shortInterstitialId": ""
+}

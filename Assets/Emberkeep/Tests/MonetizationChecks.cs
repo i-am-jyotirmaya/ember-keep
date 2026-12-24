@@ -1,0 +1,90 @@
+#if UNITY_EDITOR || EMBERKEEP_CHECK
+using System;
+using UnityEngine;
+
+namespace Emberkeep
+{
+    internal sealed partial class SkyProgress
+    {
+        internal static void CheckMonetization()
+        {
+            void Check(bool ok,string message)
+            {
+                if(!ok) throw new InvalidOperationException(message);
+            }
+
+            AdPrivacyChecks.Run();
+            var book=new ProgressBook(false);
+            var old=new Profile { bonusTokens=2,cleared=8 };
+            old.purchases=new StoreBalance { player="pilot",version=2,pass=true,tokens=7 };
+            var profile=new SkyProgress(book,JsonUtility.ToJson(old));
+            Check(profile.Wallet.Local==12 && profile.data.bonusTokens==0 && profile.data.passBooks==1,
+                "Local token conversion or pass grant incorrect");
+            profile=new SkyProgress(book,JsonUtility.ToJson(profile.data));
+            Check(profile.Wallet.Local==12,"Converted twice or credited cached server tokens");
+            var request=new StoreRequest { player="pilot",operation="pending" };
+            profile.Pending=JsonUtility.ToJson(request);
+            var converted=new StoreBalance { player="pilot",version=3,diamonds=18,pass=true };
+            profile.FinishSpend(request,converted);
+            profile.FinishSpend(request,converted);
+            Check(profile.Wallet.Local==15 && profile.Wallet.Balance==15,"Legacy recovery or offline balance");
+#if UNITY_EDITOR
+            using var shop=new KeeperStore(profile);
+            shop.Initialize();
+            Check(shop.OfferCount==5 && profile.Wallet.Balance==33,"Store eligibility or balance");
+            bool funded=false;
+            profile.Wallet.Pay(18,ok=>funded=ok && profile.Wallet.Spend(18));
+            Check(funded && profile.Wallet.Local==0 && profile.Paid.diamonds==15,"Split wallet spend");
+            shop.Buy((int)Goods.RemoveAds);
+            Check(!profile.Paid.removeAds,"Hidden product purchased");
+            shop.OffersAds=true;
+            shop.Buy((int)Goods.RemoveAds);
+            int version=profile.Paid.version;
+            shop.Buy((int)Goods.RemoveAds);
+            shop.Restore();
+            Check(profile.Owned(Goods.RemoveAds) && profile.Paid.version==version,"Duplicate purchase or lost entitlement");
+            profile.SetBalance(new StoreBalance {player="editor",version=version+1});
+            Check(!profile.Owned(Goods.RemoveAds),"Refund left active entitlement");
+#endif
+            var schedule=new BreakSchedule { Duels=4,Seconds=360 };
+            Check(!schedule.Eligible,"Ad in first session");
+            schedule.Returning=true;
+            schedule.Duels=3;
+            Check(!schedule.Eligible,"Ad in first three duels");
+            schedule.Duels++;
+            schedule.Seconds=359;
+            Check(!schedule.Eligible,"Early automatic ad");
+            schedule.Seconds++;
+            Check(schedule.Eligible && !schedule.Short,"Skipped first eligible break");
+            schedule.RewardShown();
+            Check(!schedule.Eligible && schedule.Seconds==0,"Stacked after rewarded ad");
+            schedule.Seconds=360;
+            Check(!schedule.Eligible,"Break after revive in same duel");
+            schedule.WatchedThisDuel=false;
+            schedule.Impressions=2;
+            Check(schedule.Eligible && schedule.Short,"Third ad rotation");
+            schedule.BreakShown();
+            schedule.BreakShown();
+            schedule.Seconds=360;
+            Check(!schedule.Eligible && schedule.Impressions==3,"Session cap or duplicated impression");
+
+            foreach(bool watch in new[]{true,false})
+            {
+                var wallet=new Diamonds(60);
+                var game=new Siege((g,d,p)=>HitPart.Miss,42,wallet);
+                game.SetRail(.05f,.95f);
+                for(int i=0;i<5;i++)
+                {
+                    for(int j=0;j<6000 && game.Phase!=Phase.Defeat;j++) game.Step(.01f,default);
+                    bool reward=watch && i==0;
+                    int expected=reward?0:3*(i+1-(watch?1:0));
+                    int before=wallet.Balance;
+                    Check(game.CanWatch==(i==0) && (i==0 || !game.Revive(true)),"Ad offered too late");
+                    Check(game.Revive(reward) && !game.Revive() && game.Health==3 && game.ReviveCount==i+1 &&
+                        wallet.Balance==before-expected && game.RevivePrice==3*(i+2-(watch?1:0)),"Revive price or duplicate grant");
+                }
+            }
+        }
+    }
+}
+#endif

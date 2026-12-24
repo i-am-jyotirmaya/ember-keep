@@ -1,0 +1,33 @@
+# Emberkeep store artwork
+
+Both illustrations were created with the built-in ImageGen tool using [the original story sheet](../../../Assets/Emberkeep/Resources/Emberkeep/Bell.png) as a reference. Its workshop scene sets Pip’s design and the eclipse scene sets Cinder’s. The artwork is text-free so both pieces work across languages.
+
+## Play Store icon
+
+[Illustration at 1254 × 1254](Icon.png) · [Store export at 512 × 512](../Emberkeep-Icon-512.png)
+
+The export keeps the complete square. The PNG contains an opaque alpha channel. Play applies the corner mask. Both eyes, the goggles and the cannon muzzle stay clear of the corners.
+
+```text
+Adapt our supplied Emberkeep story illustration sheet into ONE finished square Google Play icon illustration. Use the bottom left of the provided sheet for Pip and his cannon, the top right for Cinder. Repaint and compose them together into ONE intimate action moment, preserving their exact character designs, saturated color and gorgeous painterly animated film quality. No panel divisions. This is the actual full-bleed square artwork from edge to edge, sharp square corners, not a mockup. No text anywhere.
+
+Make an exceptionally legible, exhilarating close-up of Pip the brave little fox engineer facing Cinder the fire dragon. Big bold cropped shapes. At left, the biggest focal point, Pip's expressive orange fox face fills the left half in 3/4 view looking up to the RIGHT, focused brow and a confident little defiant grin, huge warm brown eyes, bright cream cheek fur tufts, triangular ears, his two round turquoise lenses in brass goggles pushed up on his forehead, vivid teal scarf curving through the bottom left. Right above and opposite him in the upper right is the looming fierce crimson dragon Cinder looking DOWN LEFT into Pip's eyes, a scaly angular snout, luminous violet eye, a strong curling ridged dark ram horn and a few ivory teeth with hot flame glowing just INSIDE his mouth. Close crop his head so he's a strong readable silhouette. Clear space between opposing noses. In the foreground emerging from bottom middle below Pip's chin, ONE chunky short navy mortar with polished golden brass bands and a wide clearly open round muzzle aimed diagonally up RIGHT towards Cinder, large and recognizable even at thumbnail size. Keep Cinder and Pip's faces unobstructed and their eyes well inside the square.
+
+Use simple dramatic deep cobalt blue sky as negative space around the heads, sunset backlighting defining Pip's fur edges, warm glow from Cinder illuminating the muzzle, bold dark occlusion shadows, clean arcs, broad vivid color shapes. A few glowing embers. Refined expensive storybook brushwork, the same exquisite sculpted volume as the supplied illustration, scaled for a tiny game icon. Remove every other subject and prop. No background clutter, no towers, no hen, no castle, no extra characters, no logo, no typography, no border, no badge, no white margin, no outer drop shadow, no corner mask or rounded corners. Full square 1:1.
+```
+
+## Feature graphic
+
+[Illustration at 1774 × 887](Feature.png) · [Store export at 1024 × 500](../Emberkeep-Feature-1024x500.png)
+
+The export scales the picture proportionally to 1024 × 512, then trims 12 pixels of stonework along the bottom. This protects the top of Cinder’s horns. The gap between Pip and Cinder keeps both faces clear of a central video overlay.
+
+```text
+Recompose the supplied original Emberkeep story sheet into ONE spectacular panoramic Google Play feature illustration. Preserve the character design of Pip and his cannon in the bottom-left panel and Cinder in the top-right panel, in a single newly painted moment with the top-left panel's floating castle world. The reference is for identity and art direction. Discard all panel divisions, make ONE continuous cinematic vista from left to right. Very wide 2.048:1 landscape, ideally 2048 x 1000. Fill every edge. Pure key art without any writing or logo.
+
+A small brave fox facing an enormous fire dragon, a tense beat on the castle rampart just before a shot. At the LEFT third, hero Pip in an expressive, readable right-facing three-quarter side profile, from the waist up, leaning forward with both leather-gloved paws braced on the controls of his gorgeous little wheeled mortar and looking up RIGHT directly at Cinder. Large intelligent brown eye, focused determined brow, orange-red fox fur with tufty cream cheeks, big pointed ears and round polished brass aviator goggles with turquoise lenses up on his forehead, tiny brown leather coat. His brilliant turquoise woven scarf blows out to the left edge in an elegant windblown ribbon. A fluffy tail behind. In front of Pip, angled up-right, ONE very distinctive short, stout navy blue egg cannon with shining ornate bands of golden brass, a turquoise gem on the pivot, a broad open circular muzzle, and a wood carriage with a brass-rimmed spoked wheel, just like the bottom left reference. The cannon aims directly toward the dragon. Keep it separate from his face.
+
+From the RIGHT a colossal airborne crimson Cinder swoops forward toward Pip, a powerful head at the upper right third, glaring DOWN LEFT at the fox with blazing violet eyes. Preserve the reference's massive curling ridged obsidian ram horns, sharp sculpted brow, red scales, strong open jaws with lifelike ivory fangs. A white hot golden fire kindles deep in his mouth with just a SHORT licking flame and windblown sparks visible at the teeth. His huge angular red silhouette, a glimpse of one extended claw and a dramatic bat wing sweep off the right edge. Give the pair an unmistakable direct eyeline and thrilling size difference. No beam crossing their faces. The cannon and dragon leave an open luminous gap of sky in the center. Faces stay between 23% and 78% of canvas width, both eyes and the cannon muzzle within the middle two thirds of the image height, allow generous painted bleed above and below.
+
+Far below them in the gap, layered luminous apricot clouds, a tiny soft distant floating island with blue-roofed fairytale castle towers and trailing waterfalls. Old weathered stone battlements along the bottom. Twilight sky from sapphire and turquoise at left to fiery amber at the horizon to indigo storm at right, sparse embers, warm sunset rim light on fine fur, fire glinting in brass and across Cinder's scales, rich atmospheric perspective. Exceptional premium painterly fantasy game illustration in EXACTLY the style of the supplied story art, carefully grouped large shapes, cinematic contrast, tactile and finely painted around the faces, quiet background depth. No other characters, no hens, no extra dragons, no text, no emblem, no branding, no game HUD, no collage, no black bars, no border.
+```
