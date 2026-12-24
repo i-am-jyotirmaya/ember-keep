@@ -1,6 +1,6 @@
 # Emberkeep
 
-[Android engagement test](Builds/Android/Emberkeep-Engagement.apk) · [Daily tasks and reminders](Documentation/Engagement.md) · [Illustrated menus and controls](Documentation/IllustratedAtlas/README.md) · [Bramble V2 and campaign checkmarks](Documentation/BrambleV2/README.md) · [Illustrated campaign and controls](Documentation/Chronicles/README.md) · [Campaign and shop guide](Documentation/ShatteredSky.md) · [Seasons and combat framing](Documentation/Seasons/README.md) · [Watch The Evening Bell](Documentation/EveningBell.mp4) · [Watch practice and the five attacks](Documentation/ReleasePreview.mp4) · [Google Play checklist](Documentation/GooglePlay.md)
+[Android engagement test](https://github.com/i-am-jyotirmaya/ember-keep/releases/download/v1.0.0/Emberkeep-Engagement.apk) · [Daily tasks and reminders](Documentation/Engagement.md) · [Illustrated menus and controls](Documentation/IllustratedAtlas/README.md) · [Bramble V2 and campaign checkmarks](Documentation/BrambleV2/README.md) · [Illustrated campaign and controls](Documentation/Chronicles/README.md) · [Campaign and shop guide](Documentation/ShatteredSky.md) · [Seasons and combat framing](Documentation/Seasons/README.md) · [Watch The Evening Bell](Documentation/EveningBell.mp4) · [Watch practice and the five attacks](Documentation/ReleasePreview.mp4) · [Google Play checklist](Documentation/GooglePlay.md)
 
 An original, single-player 2.5D arcade game built in Unity 6000.7.1f1. Pip, a fox engineer, defends a floating keep with an egg-firing brass mortar and a reflecting shield. The Shattered Sky spans 88 missions across nine islands. The original eight duels form Book I. Choose **World Map** to find the permanent forge, the shop and Night Watch. The Editor simulates purchases and the Android test build ships with real payments disabled.
 
@@ -36,7 +36,7 @@ Use the prefab children for permanent placement changes. **Player Rail**, **Drag
 
 ## Play
 
-- **Android** — Use [Emberkeep-Engagement.apk](Builds/Android/Emberkeep-Engagement.apk) on an ARM64 test device with Android 8 or later. Play in landscape with either side up. A forced portrait window suspends battle and asks you to turn the device. Resume after returning to landscape.
+- **Android** — Use [Emberkeep-Engagement.apk](https://github.com/i-am-jyotirmaya/ember-keep/releases/download/v1.0.0/Emberkeep-Engagement.apk) on an ARM64 test device with Android 8 or later. Play in landscape with either side up. A forced portrait window suspends battle and asks you to turn the device. Resume after returning to landscape.
 - **Mac with Apple silicon** — Open `Builds/Emberkeep.app`. The app is signed locally for this Mac. You can resize the window or make it full screen.
 - **Unity** — Press Play in [Opening](Assets/Scenes/Opening.unity) to load the game as it starts on a phone. Play in [SampleScene](Assets/Scenes/SampleScene.unity) to preview the same presentation with the game scene already loaded.
 - **Browser** — Open [the local game](http://127.0.0.1:8765/). If the server is stopped, run `python3 -m http.server 8765 --bind 127.0.0.1 --directory Builds/Web` from the project folder. Unity needs the web files served over HTTP.

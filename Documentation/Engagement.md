@@ -1,10 +1,10 @@
 # Pip’s sticker book and reminders
 
-[Android test APK](../Builds/Android/Emberkeep-Engagement.apk) · [World Map and campaign](ShatteredSky.md)
+[Android test APK](https://github.com/i-am-jyotirmaya/ember-keep/releases/download/v1.0.0/Emberkeep-Engagement.apk) · [World Map and campaign](ShatteredSky.md)
 
-[Sticker book](Engagement/StickerBook.png) · [Replay suggestion](Engagement/StarReplay.png) · [Android notification](Engagement/Notification.png)
+[Sticker book](Engagement/StickerBook.png) · [Replay suggestion](Engagement/StarReplay.png) · [Reminder settings](Engagement/Reminders.png) · [Android notification](Engagement/Notification.png)
 
-The sticker book and replay captures use a disposable Unity profile. The notification capture is from the Android emulator.
+The sticker book and replay captures use a disposable Unity profile. The notification and reminder settings captures are from the Android emulator.
 
 ## Try it on Android
 
