@@ -77,6 +77,7 @@ namespace Emberkeep
         RawImage nextEgg;
         readonly RawImage[] progress=new RawImage[Diamonds.HitsPerGem];
         Button revive,again,retryButton,watchAd;
+        TMP_Text defeatTip;
         RawImage reviveCost;
         Vector2 retryOrigin;
         GameObject shieldArt;
@@ -146,10 +147,21 @@ namespace Emberkeep
             watchAd.name="Watch ad";
             watchAd.onClick=new Button.ButtonClickedEvent();
             watchAd.onClick.AddListener(()=>act(Choice.WatchAd));
+            // Reserve gold for the action that cannot spend currency.
+            var secondary=retry.transform.parent.Find("MAIN MENU Button");
+            foreach(var button in new[]{revive,watchAd})
+            {
+                button.GetComponent<RawImage>().texture=secondary.GetComponent<RawImage>().texture;
+                button.GetComponentInChildren<TMP_Text>(true).color=Inlay.C(Inlay.White);
+            }
             var other=(RectTransform)revive.transform;
-            other.anchoredPosition=rect.anchoredPosition+Vector2.left*166;
-            rect.anchoredPosition+=Vector2.right*166;
-            other.localScale=rect.localScale=Vector3.one*.86f;
+            defeatTip=Instantiate(defeat.best,defeat.best.transform.parent,false);
+            defeatTip.name="Last hit";
+            GildedPanel.Type(defeat.record,0,163,660,34,26);
+            GildedPanel.Type(defeat.score,0,110,664,79,65);
+            GildedPanel.Type(defeat.stats,0,54,696,36,24);
+            GildedPanel.Type(defeatTip,0,7,670,41,29);
+            defeatTip.color=Inlay.C(Inlay.Aqua);
             GildedPanel.Type(revive.GetComponentInChildren<TMP_Text>(true),-32,2,220,59,40);
             GildedPanel.Type(watchAd.GetComponentInChildren<TMP_Text>(true),0,2,298,68,36);
             GildedPanel.Caption(watchAd,"WATCH AD");
@@ -166,11 +178,11 @@ namespace Emberkeep
             {
                 var r=(RectTransform)b.transform;
                 r.anchoredPosition=retryOrigin+Vector2.right*dx;
-                r.localScale=Vector3.one*(both?.64f:.86f);
+                r.localScale=Vector3.one*(b==retryButton?(both?.72f:.96f):(both?.60f:.80f));
             }
-            Position(revive,both?-245:-166);
-            Position(retryButton,!g.Recoverable?0:both?245:166);
-            if(both) Position(watchAd,0);
+            Position(revive,both?-249:185);
+            Position(retryButton,!g.Recoverable || both?0:-154);
+            if(both) Position(watchAd,249);
             watchAd.interactable=!store.Funding;
             revive.interactable=g.CanRevive && !store.Funding;
             if(!g.Recoverable) return;
@@ -601,12 +613,14 @@ namespace Emberkeep
                 GildedPanel.Caption(again,"WORLD MAP");
                 fields.record.text=record?"NEW HIGH SCORE":"SCORE";
                 fields.score.text=g.Score.ToString("N0");
-                fields.stats.text=$"ROUND  {g.Round+1}{Inlay.Divider}{g.Accuracy}% ACCURACY{Inlay.Divider}{g.Returns} REFLECTED";
+                fields.stats.text=$"ROUND  {g.Round+1}{Inlay.Divider}{g.RoundAccuracy}% ACCURACY{Inlay.Divider}{g.RoundReturns} REFLECTED";
                 string balance=gems+(gems==1?" DIAMOND":" DIAMONDS");
                 fields.best.text=$"Best score    {high:N0}{Inlay.Divider}{balance}";
                 if(panel==ScreenPanel.Defeat)
                 {
-                    GildedPanel.Caption(retryButton,g.Mission.watch?"END RUN":"TRY AGAIN");
+                    fields.record.text=record?"NEW HIGH SCORE":"RUN SCORE";
+                    defeatTip.text=g.DefeatTip??"";
+                    GildedPanel.Caption(retryButton,g.Mission.watch?"END RUN":"FREE RETRY");
                     string hint=!g.CanRevive?"4 egg hits earn 1 diamond":
                         touch?"Revive with 3 hearts":$"Revive with 3 hearts  ({Menu.ReviveKey})";
                     fields.best.text=g.NestLost?"Six hens lost. Draw the attacks away from the flock.":balance+Inlay.Divider+hint;

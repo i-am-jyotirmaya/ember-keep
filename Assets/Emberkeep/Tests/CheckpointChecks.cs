@@ -52,6 +52,24 @@ namespace Emberkeep
                 if(!value) throw new InvalidOperationException(message);
             }
             CheckReleases();
+            foreach(int halfHearts in new[]{1,2})
+            {
+                var fresh=new Siege((_,_,_)=>HitPart.Miss,9,new Diamonds(3),1);
+                fresh.Restore(new Record { level=1,halfHearts=halfHearts,fired=8,hits=8,returns=3 });
+                fresh.SetRail(.04f,.96f);
+                while(fresh.Phase==Phase.Arrival) fresh.Step(.01f,default);
+                var miss=new Orders { firing=true,aimPoint=Vector2.zero };
+                fresh.AimAt(miss);
+                fresh.Step(.01f,miss);
+                for(int i=0;i<80;i++) fresh.Step(.01f,default);
+                Expect(fresh.Accuracy==89 && fresh.RoundAccuracy==0 && fresh.Returns==3 && fresh.RoundReturns==0,
+                    "Round counters included the restored run");
+                fresh.Shots.Add(new Shot { spell=Spell.Fire,target=fresh.Player,duration=.01f,element=Element.Fire });
+                for(int i=0;i<60;i++) fresh.Step(.01f,default);
+                Expect(fresh.Phase==Phase.Defeat && fresh.DefeatTip.StartsWith(halfHearts==1?"Fireball":"Burn"),
+                    "Direct hit and delayed burn confused");
+                Expect(fresh.Revive() && fresh.DefeatTip==null && fresh.Wallet.Balance==0,"Stale defeat after revive");
+            }
             var lesson=new CampaignSave(false);
             lesson.FinishTutorial(false);
             Expect(lesson.TutorialSeen && !lesson.TutorialDone,"Skip counted as mastery");
@@ -135,6 +153,7 @@ namespace Emberkeep
                 Expect(game.Phase==Phase.Forge && game.Enemy==0 && game.Score==score &&
                     game.Bonus==bonus && save.InForge,"Lost pending forge choice or round bonus");
                 game.Upgrade(i==2 || i==6);
+                Expect(game.RoundReturns==0 && game.RoundAccuracy==0,"Previous round stats survived forge");
                 save.Track(game);
                 float health=game.Health,cooldown=game.CooldownMax;
                 int eggs=game.Eggs;

@@ -110,6 +110,9 @@ namespace Emberkeep
         public int ShotsFired { get; private set; }
         public int ShotsHit { get; private set; }
         public int Returns { get; private set; }
+        int returnsAtStart;
+        internal int RoundReturns => Returns-returnsAtStart;
+        internal string DefeatTip { get; private set; }
         public int Accuracy => ShotsFired==0 ? 0 : RoundToInt(100f*ShotsHit/ShotsFired);
         public int Bonus { get; private set; }
         public float Player { get; private set; }=.5f;
@@ -223,6 +226,8 @@ namespace Emberkeep
             PlayerStatus.Clear();
             foreach(var bird in Flock) bird.Spawn(Elements.Hen(round,spawnIndex++));
             roundFired=roundHits=0;
+            returnsAtStart=Returns;
+            DefeatTip=null;
             Player=.5f;
             Shots.Clear();
             foreach(var enemy in Dragons) enemy.Pose(this);
@@ -251,6 +256,7 @@ namespace Emberkeep
             foreach(var d in Dragons) if(d.Alive) d.ResetAttack();
             Immunity=2;
             BlockedShot=null;
+            DefeatTip=null;
             Tell("BACK IN ACTION");
             Signal?.Invoke(Cue.Revive,new Vector2(ScreenPlayer,773));
             return true;
@@ -690,7 +696,7 @@ namespace Emberkeep
                         Shake=.072f;
                         Signal?.Invoke(Cue.Damage,p.position);
                         HurtVoice?.Invoke(null);
-                        Wound(p.technique==Technique.Inferno?1:p.element==Element.Fire?.5f:1,p.position);
+                        Wound(p.technique==Technique.Inferno?1:p.element==Element.Fire?.5f:1,p.position,p);
                     }
                 }
                 if(Phase!=Phase.Fight)
@@ -723,7 +729,31 @@ namespace Emberkeep
 
         float ContactLane(Shot shot) => shot.technique==Technique.GroundWave ? shot.position.x+Scroll : shot.target;
 
-        void Wound(float amount,Vector2 pos)
+        // A burn can finish Pip after a different status has become Latest.
+        // Record the lethal event here, before the projectile list is cleared.
+        static string CounterTip(Shot shot)
+        {
+            if(shot.vent) return "Vent hit. Roll away from the rising flame.";
+            return shot.technique switch {
+                Technique.GroundWave=>"Ground wave. Shield as it reaches the cart.",
+                Technique.StaticField=>"Charged ground. Steer clear until it fades.",
+                Technique.Inferno=>"Inferno. Roll beyond the wide blast circle.",
+                Technique.Hail=>"Hail. Move out from under the falling ice.",
+                Technique.Thunderbolt=>"Lightning. Leave the marked lane early.",
+                Technique.Fault=>"Fault. Guard the rock before it splits.",
+                Technique.Arc=>"Forked shot. Avoid the charged lane.",
+                _=>shot.element switch {
+                    Element.Fire=>"Fireball. Shield just before impact.",
+                    Element.Ice=>"Ice slows the cart. Dodge before it lands.",
+                    Element.Earth=>"Roots stop the cart. Reflect the next shot.",
+                    Element.Thunder=>"Thunder stuns. Leave the marked lane early.",
+                    Element.Shock=>"Shock jams the cannon. Dodge while it clears.",
+                    _=>"Direct hit. Roll out of the marked lane."
+                }
+            };
+        }
+
+        void Wound(float amount,Vector2 pos,Shot? source=null)
         {
             if(protection>0 && amount>0)
             {
@@ -733,6 +763,8 @@ namespace Emberkeep
             }
             Health=Max(0,Health-amount);
             if(Health>0) return;
+            DefeatTip=NestLost?null:source.HasValue?CounterTip(source.Value):
+                "Burn finished you. Reflect fire before it hits.";
             Phase=Phase.Defeat;
             PhaseTime=0;
             Signal?.Invoke(Cue.Lost,pos);

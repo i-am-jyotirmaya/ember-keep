@@ -150,7 +150,7 @@ namespace Emberkeep
             Bonus=point.bonus;
             ShotsFired=point.fired;
             ShotsHit=point.hits;
-            Returns=point.returns;
+            Returns=returnsAtStart=point.returns;
             Pickups=point.pickups;
             Kills=point.kills;
             heavyCount=point.heavyCount;
