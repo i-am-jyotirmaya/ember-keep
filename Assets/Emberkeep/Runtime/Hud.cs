@@ -169,9 +169,16 @@ namespace Emberkeep
             KeeperIcons.Set(reviveCost,KeeperIcon.Diamond);
         }
 
+        (bool recoverable,bool watch,bool funding,long price,int balance)? lastOffer;
+
         internal void ReviveOptions(Siege g,KeeperStore store,bool ready)
         {
             bool both=g.CanWatch && ready;
+            // LateUpdate polls async funding and ad availability. Avoid formatting
+            // identical offer text and touching the layout on every idle frame.
+            var state=(g.Recoverable,both,store.Funding,g.RevivePrice,g.Wallet.Balance);
+            if(lastOffer==state) return;
+            lastOffer=state;
             revive.gameObject.SetActive(g.Recoverable);
             watchAd.gameObject.SetActive(both);
             void Position(Button b,float dx)
@@ -562,6 +569,14 @@ namespace Emberkeep
             {
                 Display(panel);
                 visible=panel;
+                lastOffer=null;
+                if(page==Page.Battle)
+                {
+                    // Training points and hit pips are never banked. Leave the
+                    // pause button available without displaying a false reward.
+                    foreach(Transform item in scoreGroup)
+                        if(!item.TryGetComponent<Button>(out _)) item.gameObject.SetActive(!g.Practice);
+                }
                 lastLife=lastEnemy=lastRound=lastScore=-1;
             }
             if(!Approximately(w,width) || safe!=Screen.safeArea || mirrored!=(touch && Menu.PadsRight))
