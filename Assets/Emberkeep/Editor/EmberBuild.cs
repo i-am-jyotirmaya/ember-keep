@@ -42,8 +42,10 @@ namespace Emberkeep.Editor
             if(Array.IndexOf(symbols,"EMBERKEEP_STUDY")>=0)
                 throw new BuildFailedException("Use AndroidStudy instead of setting EMBERKEEP_STUDY globally.");
             string output = release ? "Builds/Android/Emberkeep.aab" : "Builds/Android/Emberkeep-Preview.apk";
-            if(study) output="Builds/Android/Emberkeep-Study.apk";
             string[] args = Environment.GetCommandLineArgs();
+            bool control=study && Array.IndexOf(args,"-studyStoryFirst")>=0;
+            string suffix=control?".story.study":".study";
+            if(study) output=control?"Builds/Android/Emberkeep-StoryStudy.apk":"Builds/Android/Emberkeep-Study.apk";
             int outputArgument = Array.IndexOf(args, "-buildOutput");
             if (outputArgument >= 0 && outputArgument + 1 < args.Length)
                 output = args[outputArgument + 1];
@@ -85,12 +87,13 @@ namespace Emberkeep.Editor
                 if (!release) PlayerSettings.Android.useCustomKeystore=false;
                 if(study)
                 {
-                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,originalId+".study");
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,originalId+suffix);
                     PlayerSettings.productName=originalName+" Study";
                 }
                 var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                     scenes=Scenes, locationPathName=output, target=BuildTarget.Android,
-                    extraScriptingDefines=study?new[]{"EMBERKEEP_STUDY"}:release?Array.Empty<string>():new[]{"EMBERKEEP_REMINDER_TEST"}
+                    extraScriptingDefines=control?new[]{"EMBERKEEP_STUDY","EMBERKEEP_STORY_FIRST"}:
+                        study?new[]{"EMBERKEEP_STUDY"}:release?Array.Empty<string>():new[]{"EMBERKEEP_REMINDER_TEST"}
                 });
                 if (report.summary.result!=BuildResult.Succeeded)
                     throw new Exception("Android build failed. Check the Unity log.");
@@ -110,7 +113,7 @@ namespace Emberkeep.Editor
                     PlayerSettings.productName=originalName;
                     AssetDatabase.SaveAssets();
                     if(dependencies!=null && File.Exists(resolver) &&
-                        File.ReadAllText(resolver)==dependencies.Replace($"\"{originalId}\"", $"\"{originalId}.study\""))
+                        File.ReadAllText(resolver)==dependencies.Replace($"\"{originalId}\"", $"\"{originalId}{suffix}\""))
                         File.WriteAllText(resolver,dependencies);
                 }
             }

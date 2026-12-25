@@ -216,7 +216,7 @@ namespace Emberkeep
 
         void NewCampaign()
         {
-#if EMBERKEEP_STUDY
+#if EMBERKEEP_STUDY && !EMBERKEEP_STORY_FIRST
             // FinishPractice sets TutorialSeen before re-entering here. Show
             // the intact, skippable story once, then launch a fresh scored duel.
             if(FirstTime) { Train(NewCampaign,true); return; }
