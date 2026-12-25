@@ -15,6 +15,24 @@ namespace Emberkeep
 
             AdPrivacyChecks.Run();
             var book=new ProgressBook(false);
+            foreach(string ranks in new[]{"null","[]","[1]","[1,0,2,0,0,1]","[1,0,2,0,0,1,2]"})
+            {
+                string json=@"{""gold"":91,""walletImported"":true,""diamonds"":7,""pendingSpend"":""pending"",
+                    ""purchases"":{""player"":""fixture"",""version"":9,""shield"":true,""removeAds"":true,
+                    ""ore"":2,""crafted"":"+ranks+"}}";
+                var repair=new SkyProgress(book,json);
+                for(int load=0;load<2;load++)
+                {
+                    var duel=new Siege(null,7,repair.Wallet,0,repair);
+                    Check(duel.Phase==Phase.Arrival && repair.Paid.crafted.Length==6 &&
+                        repair.Rank(Gear.Mortar)==(ranks.StartsWith("[1")?1:0) &&
+                        repair.Rank(Gear.Armor)==(ranks.Contains(",")?1:0) && repair.Rank(Gear.Shield)==1 &&
+                        repair.Paid.player=="fixture" && repair.Paid.version==9 && repair.Owned(Goods.RemoveAds) &&
+                        repair.Gold==91 && repair.Ore==2 && repair.Pending=="pending" && repair.Wallet.Local==7,
+                        "Cached inventory migration lost progress: "+ranks);
+                    repair=new SkyProgress(book,JsonUtility.ToJson(repair.data));
+                }
+            }
             var old=new Profile { bonusTokens=2,cleared=8 };
             old.purchases=new StoreBalance { player="pilot",version=2,pass=true,tokens=7 };
             var profile=new SkyProgress(book,JsonUtility.ToJson(old));

@@ -59,6 +59,16 @@ namespace Emberkeep
         // their claim markers live in the same serialized profile.
         void ImportWallet(int original)
         {
+            // Cached balances predate some slots. Repair the local copy only,
+            // before any wallet conversion can flush it. Keep the original once.
+            var balance=Paid;
+            if(balance.crafted?.Length!=6)
+            {
+                const string backup=Key+".beforeCraftRepair";
+                if(persistent && PlayerPrefs.HasKey(Key) && !PlayerPrefs.HasKey(backup))
+                    PlayerPrefs.SetString(backup,PlayerPrefs.GetString(Key));
+                Array.Resize(ref balance.crafted,6);
+            }
             Wallet=new Diamonds(data.walletImported?data.diamonds:original,_=>Save());
             data.walletImported=true;
             Wallet.Credit(3L*Math.Max(0,data.bonusTokens));
