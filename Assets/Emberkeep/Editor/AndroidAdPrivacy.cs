@@ -101,6 +101,12 @@ namespace Emberkeep.Editor
                     throw new BuildFailedException("Offline study configuration changed during build.");
                 Remove(doc.Root,"uses-permission","com.android.vending.BILLING");
                 Remove(doc.Root,"uses-permission","android.permission.POST_NOTIFICATIONS");
+                var java=Path.Combine(path,"../launcher/src/main/java/org/emberkeep");
+                Directory.CreateDirectory(java);
+                File.Copy("Assets/Emberkeep/Editor/StudyExport.java.txt",Path.Combine(java,"StudyExport.java"),true);
+                doc.Root.Element("application").Add(new XElement("activity",
+                    new XAttribute(Android+"name","org.emberkeep.StudyExport"),
+                    new XAttribute(Android+"exported","false")));
             }
             doc.Save(manifest);
             bool live=settings.mode=="Live";

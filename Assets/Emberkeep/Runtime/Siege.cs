@@ -113,6 +113,9 @@ namespace Emberkeep
         int returnsAtStart;
         internal int RoundReturns => Returns-returnsAtStart;
         internal string DefeatTip { get; private set; }
+#if EMBERKEEP_STUDY || UNITY_EDITOR
+        internal Element? FatalElement { get; private set; }
+#endif
         public int Accuracy => ShotsFired==0 ? 0 : RoundToInt(100f*ShotsHit/ShotsFired);
         public int Bonus { get; private set; }
         public float Player { get; private set; }=.5f;
@@ -756,6 +759,9 @@ namespace Emberkeep
             }
             Health=Max(0,Health-amount);
             if(Health>0) return;
+#if EMBERKEEP_STUDY || UNITY_EDITOR
+            FatalElement=source?.element;
+#endif
             DefeatTip=NestLost?null:source.HasValue?CounterTip(source.Value):
                 "Burn finished you. Reflect fire before it hits.";
             Phase=Phase.Defeat;

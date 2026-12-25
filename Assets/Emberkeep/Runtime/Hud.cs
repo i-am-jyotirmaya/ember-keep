@@ -217,6 +217,9 @@ namespace Emberkeep
 #if (UNITY_EDITOR || UNITY_ANDROID) && !EMBERKEEP_CHECK && !EMBERKEEP_STUDY
             Link(startGroup,-133,-295,250,"WORLD MAP",Choice.Atlas);
             Link(startGroup,133,-295,250,"PRIVACY",Choice.Privacy);
+#elif EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
+            Link(startGroup,-133,-295,250,"WORLD MAP",Choice.Atlas);
+            Link(startGroup,133,-295,250,"STUDY",Choice.Privacy);
 #else
             Link(startGroup,0,-295,516,"WORLD MAP",Choice.Atlas);
 #endif

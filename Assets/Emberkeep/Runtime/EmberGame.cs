@@ -68,6 +68,15 @@ namespace Emberkeep
         Reminders reminders;
         LandscapeGate landscape;
         GameOpening opening;
+#if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
+        StudyPanel study;
+        bool studyInitialized;
+        void StudyFrame(double dt,bool moving)
+        {
+            try { study?.Session?.Frame(dt,page,story.PageIndex,game,campaign,afterPractice==null,practice.Lesson,moving); }
+            catch { study?.Dispose(); study=null; }
+        }
+#endif
         Action afterPractice;
         bool campaign,cursorHidden;
         int startLevel;
@@ -147,6 +156,9 @@ namespace Emberkeep
         }
         void OnDestroy()
         {
+#if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
+            study?.Dispose();
+#endif
             ads?.Dispose();
             store?.Dispose();
             collection?.Dispose();
@@ -162,12 +174,18 @@ namespace Emberkeep
 
         void OnApplicationFocus(bool focused)
         {
+#if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
+            study?.Visibility(focus:focused);
+#endif
             if(!focused) ShowPointer(true);
             if(!focused && page==Page.Battle) Change(Page.Pause);
         }
         void OnApplicationPause(bool paused)
         {
             if(paused && page==Page.Battle) Change(Page.Pause);
+#if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
+            study?.Visibility(pause:paused);
+#endif
             if(paused) reminders?.Pause();
             else { reminders?.Resume(); atlas?.ResumeSettings(); }
             if(!paused && store is { Testing:false, Available:true }) store.Restore();
@@ -287,6 +305,12 @@ namespace Emberkeep
         void Act(Choice action)
         {
             if(action==Choice.None || opening || ads?.Blocking==true) return;
+#if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
+            if(study?.Blocking==true) return;
+            if(action==Choice.Privacy && page==Page.Title) { study?.Open(); return; }
+            if(action==Choice.Campaign) study?.Session?.Emit("play_pressed",FirstTime?"new":"continue");
+            if(action==Choice.Play && page==Page.Result && !paying) study?.Session?.Retrying();
+#endif
             switch(action)
             {
                 case Choice.Privacy:
@@ -309,6 +333,9 @@ namespace Emberkeep
                     break;
                 case Choice.FinishPractice:
                     if(page!=Page.Battle || !game.Practice) return;
+#if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
+                    study?.Session?.FinishLesson(practice.Lesson==Practice.Step.Ready);
+#endif
                     save.FinishTutorial(practice.Lesson==Practice.Step.Ready,afterPractice==null);
                     var next=afterPractice;
                     afterPractice=null;
@@ -581,6 +608,15 @@ namespace Emberkeep
                 audioBed.Mix(Page.Pause,Time.unscaledDeltaTime);
                 return;
             }
+#if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
+            if(!studyInitialized)
+            {
+                studyInitialized=true;
+                try { study=new StudyPanel(hud,progress,book); } catch { study=null; }
+            }
+            study?.Update(scene.Width);
+            if(study?.Blocking==true) return;
+#endif
             if(ads!=null)
             {
                 ads.Update(scene.Width,page==Page.Battle && !game.Practice?game:null);
@@ -604,7 +640,13 @@ namespace Emberkeep
                 }
             }
             var orders=InputFrame();
+#if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
+            StudyFrame(0,orders.Moving);
+#endif
             Advance(Min(.08f,Time.unscaledDeltaTime),orders);
+#if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
+            StudyFrame(Time.unscaledDeltaTime,orders.Moving);
+#endif
 #endif
         }
 
