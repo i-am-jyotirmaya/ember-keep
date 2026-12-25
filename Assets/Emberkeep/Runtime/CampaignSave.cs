@@ -11,7 +11,13 @@ namespace Emberkeep
         const string Slot="emberkeep.campaign.v1", Tutorial="emberkeep.tutorial.v1";
         readonly bool persistent;
         Record saved;
-        internal bool TutorialDone { get; private set; }
+        // The original bit means "do not auto-show again". Old saves cannot
+        // tell a skip from success. Never infer a completion from that bit.
+        const string HistoryKey="emberkeep.tutorial.history.v1";
+        [Flags] internal enum LessonHistory { Unknown=0, Skipped=1, Completed=2, Replayed=4 }
+        internal LessonHistory History { get; private set; }
+        internal bool TutorialSeen { get; private set; }
+        internal bool TutorialDone => (History&LessonHistory.Completed)!=0;
         internal bool CanResume => saved!=null;
         internal int Level => saved?.level??-1;
         internal bool InForge => saved?.forge??false;
@@ -48,7 +54,8 @@ namespace Emberkeep
             this.persistent=false;
 #endif
             if(!this.persistent) return;
-            TutorialDone=PlayerPrefs.GetInt(Tutorial)==1;
+            TutorialSeen=PlayerPrefs.GetInt(Tutorial)==1;
+            History=(LessonHistory)PlayerPrefs.GetInt(HistoryKey);
             saved=Read(PlayerPrefs.GetString(Slot,""));
         }
 
@@ -63,11 +70,14 @@ namespace Emberkeep
             catch(ArgumentException) { return null; }
         }
 
-        internal void FinishTutorial()
+        internal void FinishTutorial(bool completed=true,bool replay=false)
         {
-            TutorialDone=true;
+            TutorialSeen=true;
+            History|=completed?LessonHistory.Completed:LessonHistory.Skipped;
+            if(replay) History|=LessonHistory.Replayed;
             if(!persistent) return;
             PlayerPrefs.SetInt(Tutorial,1);
+            PlayerPrefs.SetInt(HistoryKey,(int)History);
             PlayerPrefs.Save();
         }
 

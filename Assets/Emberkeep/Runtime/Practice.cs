@@ -103,7 +103,7 @@ namespace Emberkeep
             if(Lesson==Step.Watch)
             {
                 if(timer>0 && (timer-=dt)<=0) g.Cast(g.Lead);
-                if(g.Shots.Count>0 && g.Shots[0].spell==Spell.Fire && g.Shots[0].progress>=.82f)
+                if(g.Shots.Count>0 && g.Shots[0].spell==Spell.Fire && g.Shots[0].progress>=Siege.ReflectAt)
                     Lesson=Step.Reflect;
             }
             if(g.Returns>0)
@@ -161,6 +161,24 @@ namespace Emberkeep
                 ink.Mark(ink.ring,x,y,d+5,Inlay.Ink,.8f);
                 ink.Mark(ink.ring,x,y,d,Inlay.Aqua,.91f);
             }
+            void Shield()
+            {
+                var center=RectTransformUtility.WorldToScreenPoint(hud.lens,hud.shieldGroup.position);
+                var v=hud.lens.ScreenToViewportPoint(center);
+                Ring(width*v.x,900*(1-v.y),145*hud.shieldGroup.localScale.x);
+            }
+            if(!g.Practice || Lesson is Step.Watch or Step.Reflect)
+            {
+                foreach(var shot in g.Shots)
+                {
+                    if(shot.spell!=Spell.Fire || !g.InGuardLane(shot) || g.Cooldown>0 || g.PlayerStatus.Stunned) continue;
+                    if(g.ThreatenedHen(shot) is Chicken hen)
+                        Ring((hen.x-g.Scroll)*width,833,98*Lookout.DeckScale(width,g.Size));
+                    if(g.Practice?Lesson==Step.Reflect:g.ShowGuardCue(shot)) Shield();
+                    break;
+                }
+                return;
+            }
             if(Lesson==Step.Move)
             {
                 foreach(var bird in g.Flock)
@@ -179,12 +197,6 @@ namespace Emberkeep
             }
             else if(Lesson==Step.Aim && g.Shots.Count==0)
                 Ring(g.Belly.x*width,g.Belly.y,82*g.Size);
-            else if(Lesson==Step.Reflect)
-            {
-                var center=RectTransformUtility.WorldToScreenPoint(hud.lens,hud.shieldGroup.position);
-                var v=hud.lens.ScreenToViewportPoint(center);
-                Ring(width*v.x,900*(1-v.y),145*hud.shieldGroup.localScale.x);
-            }
         }
     }
 }

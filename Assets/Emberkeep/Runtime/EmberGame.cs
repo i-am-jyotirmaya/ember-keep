@@ -203,7 +203,7 @@ namespace Emberkeep
             audioBed.Play(sound);
         }
 
-        bool FirstTime => !save.TutorialDone && !save.CanResume && book.Cleared==0 && best==0;
+        bool FirstTime => !save.TutorialSeen && !save.CanResume && book.Cleared==0 && best==0;
 
         void StartLevel(int level)
         {
@@ -302,7 +302,7 @@ namespace Emberkeep
                     break;
                 case Choice.FinishPractice:
                     if(page!=Page.Battle || !game.Practice) return;
-                    save.FinishTutorial();
+                    save.FinishTutorial(practice.Lesson==Practice.Step.Ready,afterPractice==null);
                     var next=afterPractice;
                     afterPractice=null;
                     if(next==null) Act(Choice.Home);
@@ -691,7 +691,8 @@ namespace Emberkeep
                     fx.Outfit(scene.keep.Outfit,scene.Muzzle,clock,scene.rail.localScale.x,game?.Recoil??0);
             }
             if(TouchUI && page==Page.Battle) hud.TouchButtons(scene.Width,moveAxis,game);
-            if(page==Page.Battle && game.Practice) practice.Highlight(game,ink,scene.Width,clock,TouchUI);
+            if(page==Page.Battle && (game.Practice || book.Cleared==0 && game.Round==0 && !game.Expedition))
+                practice.Highlight(game,ink,scene.Width,clock,TouchUI);
             ink.EndFrame();
             hud.Menu.UseDevice(TouchUI,gamepadHints && !TouchUI);
             hud.Render(page,game,scene.Width,best,audioBed.Enabled,TouchUI,best>previousBest,wallet.Balance,scene.Festival);

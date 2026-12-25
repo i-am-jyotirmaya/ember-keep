@@ -644,15 +644,15 @@ namespace Emberkeep
                         Hit(victim,p.position,(counter?9:5)+2*Perk(Boon.Rebound)+BossBonus(victim,p.element));
                     }
                 }
-                else if(Guard>0 && (p.progress>=.82f || p.GroundHazard) &&
-                    Abs(Player-ContactLane(p))*Width<Min(Max(111,p.Radius)*Size,(right-left)*Width*.22f))
+                else if(Guard>0 && (p.progress>=ReflectAt || p.GroundHazard) && InGuardLane(p))
                 {
+                    bool rescue=ThreatenedHen(p)!=null;
                     p=new Shot { spell=Spell.Riposte,caster=p.caster,element=p.element,start=p.position,position=p.position,duration=.448f };
                     spent=false;
                     Score+=350;
                     Returns++;
                     if(!Practice) profile?.CountTask(TaskKind.Reflect,taskDay);
-                    Tell("REFLECT!");
+                    Tell(rescue?"HEN SAVED!":"REFLECT!");
                     CounterEffects();
                     Signal?.Invoke(Cue.Return,p.position);
                 }
@@ -666,7 +666,7 @@ namespace Emberkeep
                         if(p.technique==Technique.Fault) Quake(p);
                     }
                     foreach(var bird in Flock)
-                        if(bird.Live && Abs(lane-bird.x)*Width<Min(.8f*p.Radius*Size,(right-left)*Width*.15f))
+                        if(Threatens(p,bird))
                         {
                             bird.roasted=10;
                             LostHens++;
@@ -702,6 +702,24 @@ namespace Emberkeep
                 else Shots[i]=p;
             }
         }
+
+        internal const float ReflectAt=.82f;
+        internal bool InGuardLane(Shot shot) =>
+            Abs(Player-ContactLane(shot))*Width<Min(Max(111,shot.Radius)*Size,(right-left)*Width*.22f);
+
+        bool Threatens(Shot shot,Chicken bird) => bird.Live &&
+            Abs(ContactLane(shot)-bird.x)*Width<Min(.8f*shot.Radius*Size,(right-left)*Width*.15f);
+
+        internal Chicken ThreatenedHen(Shot shot)
+        {
+            foreach(var bird in Flock) if(Threatens(shot,bird)) return bird;
+            return null;
+        }
+
+        // Echo the rehearsal on moving fire only until the first live return.
+        internal bool ShowGuardCue(Shot shot) => Phase==Phase.Fight && Returns==0 &&
+            Cooldown<=0 && !PlayerStatus.Stunned && shot.spell==Spell.Fire && !shot.GroundHazard &&
+            (ReflectAt-shot.progress)*shot.duration<=.37f && InGuardLane(shot);
 
         float ContactLane(Shot shot) => shot.technique==Technique.GroundWave ? shot.position.x+Scroll : shot.target;
 

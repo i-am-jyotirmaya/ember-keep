@@ -52,6 +52,35 @@ namespace Emberkeep
                 if(!value) throw new InvalidOperationException(message);
             }
             CheckReleases();
+            var lesson=new CampaignSave(false);
+            lesson.FinishTutorial(false);
+            Expect(lesson.TutorialSeen && !lesson.TutorialDone,"Skip counted as mastery");
+            lesson.FinishTutorial(true,true);
+            lesson.FinishTutorial(false,true);
+            Expect(lesson.TutorialDone && lesson.History==
+                (LessonHistory.Skipped|LessonHistory.Completed|LessonHistory.Replayed),"Lost lesson history");
+
+            foreach(bool guard in new[]{true,false})
+            {
+                var duel=new Siege(null,31);
+                duel.SetRail(.04f,.96f);
+                while(duel.Phase==Phase.Arrival) duel.Step(.01f,default);
+                var hen=duel.Flock[1];
+                hen.Place(duel.Player,0);
+                duel.Cast(duel.Lead);
+                var shot=duel.Shots[0];
+                Expect(!duel.ShowGuardCue(shot),"Guard cue too early");
+                shot.progress=.84f;
+                duel.Shots[0]=shot;
+                Expect(duel.ShowGuardCue(shot) && duel.ThreatenedHen(shot)==hen,"Missing rescue cue");
+                var wide=shot;
+                wide.target=.29f;
+                Expect(!duel.ShowGuardCue(wide) && duel.ThreatenedHen(wide)==null,"False rescue cue");
+                duel.Step(.01f,new Orders{guard=guard});
+                for(int j=0;j<30;j++) duel.Step(.01f,default);
+                Expect(hen.Live==guard && duel.Returns==(guard?1:0) && !duel.ShowGuardCue(guard?shot:wide)
+                    && (duel.Notice=="HEN SAVED!")==guard,"Rescue disagreed with actual damage");
+            }
             var book=new ProgressBook(false);
             var purse=new Diamonds(0);
             var save=new CampaignSave(false);
