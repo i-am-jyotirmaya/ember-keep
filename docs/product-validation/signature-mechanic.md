@@ -6,9 +6,21 @@
 
 The normal attack locks to Pip's lane at launch. `Siege.AdvanceShots` checks an aligned shield before roasting hens. A successful riposte returns to its caster. `Challenges` extends that vocabulary to escorts, freezes moving bells for three seconds and exposes a linked partner for five seconds. These are already implemented. A normal catch does **not** always refresh the shield. That is the Rally rule.
 
-**Proposed reveal for approval.** Keep the frozen lesson for one safe success. On the first relevant live threat, if the current impact lane really covers a live hen and Pip can defend it, briefly outline that hen and repeat the existing shield ring. Use the same contact geometry as damage resolution. No forced hold, new resource, free damage or scripted win. If the natural opportunity is rare, show a short existing escort replay in the optional guide. Test the prompt behind a flag and remove it if it conceals warnings. Suppress in reduced effects mode except for the essential shape cue.
+**Checkpoint 2 decision · S1 approved.** In the offline Cinder-first opening the first real fireball targets Pip beside Marigold. One ring marks the endangered bird. The shield ring appears once the safe rehearsal pauses. The reflected shot must travel back, then the net supplies three eggs for the player's shot. The same input, range, collision, recoil and cooldown rules apply. There is no automatic return and no campaign payout. [See the recorded sequence](evidence/checkpoint-2/README.md).
+
+During the first uncleared Cinder fight the projectile keeps moving. The ring on the shield appears once a press can survive to the reflect window and stops after the first successful return. Hen outlines depend on actual overlap, current reach and shield availability. A return with a live bird in the danger area gets “HEN SAVED!” unless a more specific encounter rule takes precedence. The cue reports the danger at interception. Hens can move before the original impact time.
+
+Test whether players recognize the relationship without a prompt, whether they protect the flock in a later duel and whether they know when to dodge instead. Compare attempts to move and dodge because the opening can now be finished without rolling to a hen.
 
 **A five-second clip to capture.** Show the warning ring under a hen, a late guard, the reflected shot striking the dragon and the hen still walking. Keep the lane and hen on screen. A viewer should be able to point to what the player saved and what caused the counterattack. This is a shot plan. No clip was created.
+
+## TODO · Deferred signature mechanics
+
+All three proposals are deferred by owner decision. Revisit only after independent tests of S1. Obtain separate approval before prototyping any of them.
+
+- [ ] **S2 · Ring the return** — revisit if players want greater control over reflected shots.
+- [ ] **S3 · Pass the ember** — revisit if the distinction between hen types remains weak.
+- [ ] **S4 · Split the flock** — revisit only if players read single-lane rescues reliably and want a harder escort.
 
 ## Ranked alternatives if the existing hook fails
 

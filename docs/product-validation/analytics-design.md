@@ -1,5 +1,7 @@
 # Measurement design · A1
 
+Checkpoint 2 added local tutorial outcome flags only. The legacy bypass is ambiguous. For future measurement distinguish guided saves, skips, completed rehearsals, replays, voluntary exits and first live returns. Do not backfill historical completions or treat QA traces as engagement events.
+
 **Checkpoint 1 is a survey and proposal.** No new collection, schema registration, analytics dependency, dashboard, endpoint or service has been enabled. There are zero measured player cohorts. Unknown values must remain unavailable.
 
 ## Existing boundaries

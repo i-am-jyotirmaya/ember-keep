@@ -1,5 +1,7 @@
 # Ember Keep · Checkpoint 1
 
+This is the preserved baseline. See the [Checkpoint 2 results](gameplay-improvements.md#checkpoint-2-results) for the save repair, offline opening, controls and retry changes. Commercial scores have not been revised without player evidence.
+
 **Decision — continue iterating before recruiting the main closed cohort.** Keep the egg mortar and reflection loop. Fix one conditional combat blocker, shorten the path to the first catch, and teach one live return. Spend the next test budget on actual players and low-end hardware. Adding a tenth island would tell us little about why someone stops at the second dragon.
 
 [Priority register](gameplay-improvements.md) · [Signature options](signature-mechanic.md) · [QA measurements](performance-audit.md) · [Evidence and scope](implementation-progress.md) · [Decision gates](launch-readiness.md)

@@ -5,9 +5,32 @@
 | Checkpoint | Status | Record |
 |---|---|---|
 | 1 · Audit | Complete for review | [Commercial and first-session audit](game-audit.md), [ranked work and balance](gameplay-improvements.md), [signature proposals](signature-mechanic.md), [technical QA](performance-audit.md) |
-| 2 · Gameplay | Awaiting scope approval | [Decision and proposed order](launch-readiness.md#approval-requested). No product change or after result. |
+| 2 · Gameplay | Implemented and checked locally | [Results](gameplay-improvements.md#checkpoint-2-results) · [Android captures and local builds](evidence/checkpoint-2/README.md). Human and hardware validation pending. |
 | 3 · Measurement and testing | Design only | [Analytics and dashboard](analytics-design.md), [return hypotheses](retention-strategy.md), [20-player protocol](playtesting-plan.md). No one recruited and no data collection enabled. |
 | 4 · Readiness | Preliminary review only | [Marketing and ten clips](marketing-strategy.md), [monetization](monetization-review.md), [readiness gates](launch-readiness.md). No release action. |
+
+## Checkpoint 2 implementation log
+
+The owner approved F1, G1–G3, G5, S1, M1 and measured T1 work. The study uses the owner's direct Cinder encounter idea. No new signature mechanic, gameplay tuning, monetization, telemetry, distribution or deployment. [S2–S4 remain TODO](signature-mechanic.md).
+
+| Commit | Implementation | Verification |
+|---|---|---|
+| `92bfaec` | Repair cached crafting arrays | Unity profile round trips and store/privacy checks |
+| `eb299bb` | Basket reload and rejection cues | 30 timing cases, movement and no late fire |
+| `c8edbec` | Hen danger, live shield ring and tutorial history | Guarded vs exposed bird, miss geometry, skip and replay |
+| `619b7fd` | Offline Android build and Cinder-first practice | Both rehearsal sequences in Play Mode, Android preview, original service checks |
+| `dad4b9f` | Retry priority, round deltas and lethal event | Restored tally, upgrade reset, burn and hit cases, revive eligibility and free restart |
+| `5059b69` | Hide unbanked practice rewards and cache idle loss controls | Allocation recorder, ad-ready and wallet invalidation, before/after Android inspection |
+| `90b8e0c` | Extend migration tests | Every shorter array length, oversized, missing, null, healthy and malformed remote balance |
+| `f77c1c8` | Separate offline story-first control | Built, installed and inspected both routes. Control reached ordinary practice and Skip reached scored Cinder. |
+
+**Provenance.** Work began at `9222066` with the 55 existing edits listed in the baseline. Both APKs were built locally from disposable copies including that work. The treatment build predates the addition of the control switch. Both variants share the same gameplay fixes. They are QA artifacts in the ignored local build directory. Final working fingerprint using the baseline method is `18d1fe585ccae954c2c4767b341d46a921e07bd5a8e3388daee2451b092e844c` over 1,078 paths. No pre-existing standalone changes were committed. The branch's 13 updated C# files were checked separately against the compiled clean source copy. Unity's local Roslyn response files compiled both C# assemblies with Android Editor symbols and player scripts for the regular, study and control configurations. Only the working version received full game and APK execution.
+
+**What ran.** Unity 6000.7.1f1 SampleScene Play Mode on isolated in-memory progress, wallet and slot. `CheckCombat`, `CampaignSave.Check`, `CheckMonetization`, `AdPrivacyChecks.Run` and additional route probes passed. Skip invoked its callback once. A skipped replay recorded Skipped and Replayed. Ad-ready transitions and a wallet reduction updated button eligibility. [The original experiment](evidence/method.md) was repeated at 16:9, followed by `CampaignSweep("EK_AuditC2",1,42)`. Byte comparisons to both existing CSVs passed. No duplicate results added. Mobile observations and limits are in the [technical audit](performance-audit.md).
+
+**Corrections during verification.** A proposed negative test lane was occupied by a different hen. The corrected off-target lane passed. A standalone HUD probe initially omitted the active game required by its sound callback. The bound probe passed. The headless CLI wrapper stalled before import, so the isolated builds used the installed Unity binary in batch mode. An initial build stopped at the diagnostics guard on a fresh profile. Study builds now invoke the project's existing disable step synchronously and leave validation enabled. The first preview exposed a misleading practice score. Final captures verify that it is gone.
+
+**Closeout.** Unity stopped with a clean scene, auto tick and Run In Background false, compilation successful and console ground truth clear. No differences in the ten checked Editor preference keys on exit. The temporary emulator and its own ADB server were stopped. The original modified/untracked path list, untracked hashes and untouched project files matched the pre-change snapshot. This does not prove recovery of a real corrupted save or compatibility on physical devices.
 
 ## Baseline identity
 
@@ -16,7 +39,7 @@
 - **Working files are essential.** The 39 modified and 16 untracked paths at entry include the new challenges, intro, battle changes, fonts, music, tests and prior QA reports. They were deliberately left unstaged and uncommitted. The evidence reflects those changes. A fresh clone of this docs branch alone cannot reproduce that baseline. Some referenced working files may be absent there.
 - Local fingerprint for 1,078 regular files beneath Assets, Packages, ProjectSettings, Tools and Website, excluding .DS_Store, was `b9f1900471d4497e049992f4b94b9d0e5fbaf89222bd110b4416857b02807aab`. Compute SHA-256 over sorted relative paths, each followed by a null byte and the binary SHA-256 of its contents. Android artifact hash is recorded [separately](performance-audit.md#environment-and-method).
 
-## What ran
+## Checkpoint 1 execution
 
 | Check | Outcome |
 |---|---|
@@ -28,7 +51,7 @@
 | Inventory backend | `python -B Tools/PlayStore/test_verifier.py -v` passed 8/8 after installing the declared test dependencies in a temporary virtual environment. Tests used local fixtures. No live authorization, money, ad request or transaction. |
 | Evidence integrity | Checked outcome counts, 768 unique policy/mission/seed combinations, 176 distinct cleared routes, 26 timing samples, 154 frame histogram samples and 14 JPEG previews. No synthetic row belongs in an engagement cohort. |
 
-## Environment and follow-up
+## Checkpoint 1 environment and follow-up
 
 Editor stopped after tests, scene clean, auto tick and Run In Background returned to false. Nine backed-up Editor preference keys were compared after Play Mode. Zero needed restoration. Final Unity console ground truth showed zero errors, compilation failure false and no new log cursor entries. Historical counts were left alone. The temporary AVD and dedicated ADB server were stopped. The disposable emulator files, virtual environment and duplicate output were removed. The existing APK, player source, existing player saves, production services and project settings were not edited. The only repository additions are under this documentation folder.
 

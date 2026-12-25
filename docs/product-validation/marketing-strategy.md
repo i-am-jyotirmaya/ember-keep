@@ -1,5 +1,7 @@
 # Organic marketing readiness
 
+The [new Android frames](evidence/checkpoint-2/README.md) demonstrate the Cinder rescue. Label it as guided gameplay when showing the frozen fireball. The moving live cue is a separate capture. No promotional video or listing was published.
+
 **K1 — promise an egg cannon and a last-second rescue.** A dragon over a castle could advertise many genres. An egg breaks on a moving jaw and a hen survives its own fireball. That sequence signals the actual game.
 
 ## Discoverability review

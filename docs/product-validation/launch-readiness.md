@@ -1,8 +1,16 @@
-# Readiness decision · Checkpoint 1
+# Readiness decision · Checkpoint 2
 
-**Continue iterating.** There is enough observable skill expression to keep the core loop. The game has not earned a public launch recommendation. Do not scale recruitment before the conditional save failure is handled and a representative test build is defined. No merge, external communication, deployment, publication, advertising spend or production change is included.
+**Continue iterating.** There is enough observable skill expression to keep the core loop. The game has not earned a public launch recommendation. The reproducible save failure is fixed in synthetic tests. Keep the new opening in the offline variants until movement, comprehension and voluntary retry are observed. No merge, external communication, deployment, publication, advertising spend or production change is included.
 
-## Decision gates
+## Current decision
+
+The [approved gameplay work](gameplay-improvements.md#checkpoint-2-results) passed local regression checks. Two [separately identified Android variants](evidence/checkpoint-2/README.md) are available for a hardware smoke pass. No retention lift has been measured.
+
+- **Before recruitment** — preserve the intended source revision including the existing working changes, validate an on-device migration and rollback with a disposable save, and test readable cues, uninterrupted touch, pause, restore and memory on physical Android phones.
+- **At Checkpoint 3** — independently review the proposed consent, offline collection and dashboard access controls. No telemetry is running. The [study protocol](playtesting-plan.md) separates prompted rehearsal from live play.
+- **Keep deferred** — new signature mechanics, B1/B2 tuning and all commercial experiments. Checkpoint 4 remains open.
+
+## Checkpoint 1 gates at entry
 
 | Gate | Current evidence | Needed to move forward |
 |---|---|---|
@@ -17,11 +25,3 @@
 **After Checkpoint 2**, move to a small technical pilot when F1, privacy isolation and device smoke tests pass. **After Checkpoint 3**, recommend independent closed testing if the build and data boundaries are reliable. Capture the first 20 unassisted sessions and voluntary returns before drawing product conclusions.
 
 Consider a redesign only if players can reliably aim, catch and defend, yet repeatedly choose to stop because the next fight offers no interesting decision. Public-launch preparation requires repeatable quality, real unprompted return evidence with mature cohorts and uncertainty, an accurate listing and a separate owner decision. The [targets](analytics-design.md#provisional-interpretation) are hypotheses. No current retention value exists.
-
-## Approval requested
-
-1. Approve the Checkpoint 2 baseline fixes **F1, G2, G3 and G5**, including tests and physical-device profiling where available.
-2. Approve a default-off **G1/M1** study variant with a shorter route to practice, full story preserved and no commercial or age-dependent services. Keep the existing service-enabled privacy path untouched.
-3. Choose **S1**, the existing hen rescue and counter, for the first visual teaching test. Leave **S2–S4** unimplemented. Preserve balance values until human evidence warrants B1 or B2 experiments.
-
-This is an interim recommendation. Checkpoint 4 remains open.

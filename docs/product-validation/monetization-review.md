@@ -1,5 +1,9 @@
 # Monetization review
 
+**Checkpoint 2 study exception.** The [two offline APKs](evidence/checkpoint-2/README.md) suppress the shop, billing initialization, ads, sign-in, age collection and reminder UI. The normal service-enabled path retains its privacy choices. Revives still consume visible in-game diamonds by explicit choice. The new primary action is Free Retry in eligible duels. Night Watch still ends the run. No paid mechanism was added.
+
+## Checkpoint 1 baseline
+
 **M1 — keep the validation cohort free of paid advantages and mock interruptions.** The current evidence justifies testing the game first. No prices, purchases, ads or inventory were changed.
 
 ## What is active

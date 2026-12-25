@@ -2,6 +2,28 @@
 
 **Scope** — Local runs on 25 December 2026. See [test record](implementation-progress.md) for provenance. Hardware scores remain provisional.
 
+## Checkpoint 2 evidence
+
+The same host and disposable AVD configuration were used with new [offline Android builds](evidence/checkpoint-2/README.md). The Cinder-first APK was installed over an earlier study preview and restored its campaign. For the timed opening only, the generated test app's data on that temporary device was reset. The control had its own fresh ID. No regular install was reset. No physical Android phone was identified for this run.
+
+| Measurement | Checkpoint 1 | Checkpoint 2 |
+|---|---|---|
+| Retry, 1600×720 | 9.705 FPS, 50 samples, 102/114 ms median/p95 buckets | 10.258 FPS, 116 samples, 98/106 ms |
+| Restore, 1200×900 | 10.509 FPS, 104 samples, 94/102 ms | 10.779 FPS, 129 samples, 94/102 ms |
+| Cinder PSS after retry / restore | 290,285 KiB during Cinder, 287,168 KiB after 4:3 restore | 290,423 / 286,886 KiB |
+| APK | 221,214,594 bytes, Test Shop | 221,226,234 bytes, Cinder first. 221,225,298 bytes, story first. |
+| Offline archive | 15 checks passed | 15 checks passed per file. AAPT listed vibration and the package-specific dynamic receiver permission only. No network, billing, notification or advertising ID permission. No Unity:E or AndroidRuntime:E rows in the sampled logcat buffer. |
+
+[Frame counts and buckets](evidence/checkpoint-2/frame-buckets.csv) come from the Unity SurfaceView in SurfaceFlinger time statistics. Quantiles are nearest-rank buckets. Sampling, host load, software rendering and workloads vary. The small differences do not establish a frame-rate improvement. Timing started at a cold process launch for each opening, then reset at Play. Android Activity times of 463 ms and 708 ms respectively exclude much of startup. [Command intervals](evidence/checkpoint-2/opening.csv) include screenshot overhead. The branding sequence remains.
+
+**T1 · Confirmed idle work.** In Play Mode an isolated defeat was passed to the real `Hud.ReviveOptions` via a compiled delegate. After 100 warm calls, a Unity `ProfilerRecorder` on Memory / GC.Alloc collected current-thread samples across 1,000 identical calls per case. With ad-ready false, true and false again, the post-G5 implementation before caching generated 4,000, 4,000 and 4,000 samples. Caching the offer state and invalidating it on panel changes gave 0, 0 and 0. A control loop allocating 1,000 arrays produced 1,000 samples before and after. The managed per-thread byte counter returned zero even for the allocating control, so no byte savings are claimed. This is one idle method. Scene transitions, full-frame GC, GPU, battery, temperature and low-end frame time remain unmeasured.
+
+**F1 · Conditional save fix.** `SkyProgress.ImportWallet` normalizes the local cached crafted array before wallet conversion or rank reads. A persistent malformed-length profile keeps its first original JSON locally under `emberkeep.sky.v2.beforeCraftRepair`. Existing slot values are copied up to six and absent slots start at zero. No remote validation was relaxed. If recovery is needed, compare the backup with the current profile in an isolated copy before restoring anything. Restoring the whole older blob could erase later earnings.
+
+The previously failing empty and single-zero arrays now reach Arrival. Ten shapes, including null, every short length, valid and extra slots, each passed two loads. Tests checked pending spend, paid flags, earned gold, paid ore, rank indices, identity/version and diamonds. A missing-field guardian fixture retained its benefit. A five-slot remote balance was rejected. The backup branch itself still needs a forced interruption test on disposable persistent storage. This repair is limited to array shape. It does not repair arbitrary invalid JSON or authenticate cached purchases.
+
+The original `emberkeep.tutorial.v1` remains the auto-prompt suppression key. New flags in `emberkeep.tutorial.history.v1` record exits through FinishPractice. Home or process termination during practice does not count as an explicit skip. Existing bypassed lessons have unknown mastery. The campaign slot schema and reward credit rules are unchanged.
+
 ## Environment and method
 
 - Host reported Apple M6, 24 GiB RAM, macOS 27.0 build 26A425, arm64. Unity 6000.7.1f1, StandaloneOSX target, CLI 1.4.0 and Pipeline 1.2.0. `SampleScene` was already loaded. Editor tests ran in Play Mode. Combat clocks in simulations are independent of wall time.
@@ -9,7 +31,7 @@
 - Temporary Android 17 API 37 ARM64 AVD, headless, no audio output, one guest CPU visible, MemTotal 4,009,484 KiB, 300 dpi, emulator reported ANGLE/SwiftShader. The same AVD ran 1600×720 then a 1200×900 size override. The latter tests layout only. Evidence comes from ADB taps and swipes, `am start -W`, timestamped `screencap`, `dumpsys meminfo`, `top`, logcat and SurfaceFlinger layer time statistics.
 - No physical handset, iOS, real tablet, thermal test, GPU counter, Unity profiler trace, network intercept or manual finger-to-photon measurement. Reported settings and prior repository QA do not establish compatibility.
 
-## Results
+## Checkpoint 1 results
 
 | Check | Observation | Limits and next action |
 |---|---|---|
@@ -25,7 +47,7 @@
 
 ## Save integrity
 
-**P0 F1, reproducible with synthetic data.** In Unity I constructed `SkyProgress(new ProgressBook(false), snapshot)`, then a level-zero `Siege` with seed 1234, the new wallet and that profile. No real save file was edited. The synthetic constructor loads the same profile type used by the persistent JSON path.
+**Checkpoint 1 baseline · P0 F1, reproduced with synthetic data.** In Unity I constructed `SkyProgress(new ProgressBook(false), snapshot)`, then a level-zero `Siege` with seed 1234, the new wallet and that profile. No real save file was edited. The synthetic constructor loads the same profile type used by the persistent JSON path.
 
 | Snapshot | Result |
 |---|---|

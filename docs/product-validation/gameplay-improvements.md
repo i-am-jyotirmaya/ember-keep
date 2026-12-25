@@ -1,8 +1,26 @@
 # Player impact register and balance baseline
 
-Checkpoint 1 contains measurements and proposals only. **Every after result is pending.** Targets below are decision rules for future work. Priority reflects severity and likely exposure. P0 blocks reliable play, P1 materially affects satisfaction or validation, P2 improves polish and differentiation, P3 is optional. Effort for one developer is S up to one day, M two to four days, L five or more days, excluding recruitment and review. Risk refers to technical regression potential.
+The register below preserves the Checkpoint 1 prioritization. Checkpoint 2 results supersede the proposals where indicated. Priority reflects severity and likely exposure. P0 blocks reliable play, P1 materially affects satisfaction or validation, P2 improves polish and differentiation, P3 is optional. Effort for one developer is S up to one day, M two to four days, L five or more days, excluding recruitment and review. Risk refers to technical regression potential.
 
-## Proposed order
+## Checkpoint 2 results
+
+[Side-by-side Android evidence](evidence/checkpoint-2/README.md) · [QA log](implementation-progress.md) · [Performance and saves](performance-audit.md)
+
+| Work | Before | Implemented and verified | Still unknown |
+|---|---|---|---|
+| F1 · P0 | Two truncated cached inventories threw during construction. | Resize the local array to six, retain existing slot values, zero-fill missing ones and keep the original before the first repair. Ten array fixtures passed two loads each, plus a missing-field fixture. Incomplete remote updates still fail. | No real damaged customer data. Exercise the backup on a disposable persistent profile before distribution. |
+| G1/M1 · P1 | The original autoplay sample was on page four at +24.155 s. | The offline control showed the same gate at +25.006 s. The study put Pip into Cinder's attack and displayed the shield prompt at +3.706 s. A scripted pickup was visible at +7.704 s. Both APKs passed the offline checks. | Voluntary reading, early exits, agency, human pickup time and movement transfer. |
+| S1 · P2 | One practice step taught a counter after firing. The rescue connection was implicit. | In the new opening, a hen actually occupies the target lane. Compare guarded and unguarded tests with the same seed. Only the former kept the bird live and reported the rescue. Unbanked practice points and gem progress are hidden. | Whether players notice and can repeat or describe the rescue. |
+| G2 · P1 | Eight early probe times produced no shot or new notice. | A reload bar and a 480 ms rejection label share the basket. Thirty cadence cases cover 100–800 ms at 30, 60 and 120 Hz. A valid edge fired once or was explained. Exact boundary follows readiness. Cancel remains silent. Two Android taps 251 ms apart produced one shot and Too Soon. | Physical input latency and readability with thumbs on the display. |
+| G3 · P1 | Skip set the only completion flag. The defense cue existed only on frozen fire. | A legacy bit suppresses repeat prompts. Separate local flags record skipped, completed and replayed exits. Old outcomes remain unknown. Eligible first Cinder threats repeat the ring until a live return. Android capture and simulation checked it. | A frozen success is weak evidence of live timing skill. Check unprompted dodges and defense in Glacia. |
+| G5 · P1 | The round card included earlier rounds and gave paid revival equal emphasis. | A synthetic 8/8 plus one new miss and three prior returns showed 89% run accuracy, 0% round accuracy and zero round returns. Lethal hit and delayed burn produced different tips. Free Retry kept three diamonds on Android. Night Watch keeps End Run and flock loss keeps its objective hint. | Verify multi-button reachability on smaller physical screens. No real transactions or ads were tested. |
+| T1 · P1 | The unchanged revive controls generated 4,000 allocation samples in 1,000 polls. | Rebuild only on a state change or new panel. Zero samples in the repeated idle test. The clock, simulator and damage rules are untouched. | No inference of faster mobile rendering. Device profiling remains open. |
+
+**Why use the first attack?** A full scored boss battle before instruction would expose new players to an unexplained death and then risk erasing apparent progress during the flashback. Instead the study reverses the existing safe rehearsal once. Cinder attacks, Pip asks why, the player protects Marigold, collects three eggs and lands one hit. Story then opens the four original pages with a skip and leads into a fresh scored duel. There is no extra mandatory fight. Continue, Guide practice, map selection and service-enabled startup retain their routes. Early Skip exits the rehearsal without granting mastery or campaign rewards.
+
+**Balance decision.** B1 and B2 remain deferred. All 768 Book I rows and 177 full-route rows reproduced byte for byte. That is regression evidence only. Do not change cooldowns, health, ammunition, AI or rewards on this basis. The original movement lesson remains available from How to Play. A critical observation in the new arm is whether skipping that exercise makes later dodges or catches harder.
+
+## Checkpoint 1 proposed order
 
 | ID | Priority and evidence | Problem and proposed change | Expected impact | Effort / risk | Before → validation for the next build |
 |---|---|---|---|---|---|
