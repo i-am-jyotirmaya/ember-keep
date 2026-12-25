@@ -24,6 +24,7 @@ namespace Emberkeep
         readonly ProgressBook book;
         readonly string root,choice;
         string token;
+        long expires;
         StudyJournal journal;
         internal StudySession Session { get; private set; }
         int closed=-1;
@@ -91,6 +92,7 @@ namespace Emberkeep
         void Enable(string id,bool first)
         {
             token=id;
+            expires=new DateTimeOffset(File.GetLastWriteTimeUtc(choice)).AddDays(45).ToUnixTimeMilliseconds();
             journal=new StudyJournal(Path.Combine(root,id));
             Session=new StudySession(id,Application.version,Arm,first,progress,book,journal.Add);
             Application.logMessageReceived+=OnLog;
@@ -143,7 +145,7 @@ namespace Emberkeep
         {
             Dispose(true);
             Open();
-            note.text="Recording unavailable. Clear study data in Android if this persists.";
+            note.text="Recording unavailable. Recording is off. Contact the study team for help.";
             left.interactable=right.interactable=false;
             back.gameObject.SetActive(true);
         }
@@ -167,6 +169,13 @@ namespace Emberkeep
         {
             if(ui.root.activeSelf) ui.Resize(width);
             if(journal==null) return;
+            if(StudySession.Utc()>=expires)
+            {
+                bool visible=ui.root.activeSelf;
+                Withdraw();
+                if(!visible) Close();
+                return;
+            }
             int dropped=journal.TakeLoss();
             if(dropped>0) Session.Emit("events_dropped","storage",dropped);
             int result=journal.ExportResult;

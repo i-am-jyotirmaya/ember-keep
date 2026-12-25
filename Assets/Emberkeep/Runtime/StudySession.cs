@@ -247,15 +247,17 @@ namespace Emberkeep
             if(page!=Page.Battle || g==null)
             {
                 if(!done && duel!=null && page==Page.Result) Combat(duel,step,false);
-                if(dt>0 && page!=Page.Story) Economy(false);
+                if(dt>0 && page!=Page.Story && page!=Page.Pause) Economy(false);
                 return;
             }
-            if(!playing && g.Phase==Phase.Fight && (!g.Practice || step<=Practice.Step.Ready))
+            // Pip's dialogue, story and the post-hit transition are foreground time only.
+            bool active=g.Phase==Phase.Fight && (!g.Practice || step<Practice.Step.Ready);
+            if(!playing && active)
             {
                 Emit("gameplay_started",resuming?"resume":"entry");
                 playing=true;
             }
-            if(dt>0 && g.Phase==Phase.Fight)
+            if(dt>0 && active)
             {
                 play+=dt;
                 sample+=dt;

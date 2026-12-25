@@ -7,6 +7,11 @@ using System.Threading;
 
 namespace Emberkeep
 {
+    internal sealed partial class Siege
+    {
+        internal void StudyFinishDragon() => Hit(Lead,Lead.Boss,Lead.Health,true);
+    }
+
     internal static class StudyChecks
     {
         // Editor-only, synthetic, non-persistent game data. No study accounts.
@@ -31,6 +36,9 @@ namespace Emberkeep
             Frame(Page.Title);
             test.Emit("play_pressed","new");
             var lesson=new Siege((_,_,_)=>HitPart.Miss,7){Practice=true};
+            while(lesson.Phase==Phase.Arrival) lesson.Step(.01f,default);
+            if(Enum.TryParse("Dialogue",out Practice.Step dialogue)) Frame(Page.Battle,lesson,dialogue);
+            Check(events.Last().play==0 && Count("gameplay_started")==0,"Dialogue counted as combat");
             Frame(Page.Battle,lesson);
             test.FinishLesson(false);
             test.FinishLesson(true);
@@ -65,6 +73,21 @@ namespace Emberkeep
             Check(Count("player_death")==2 && Count("revive")==1 && Count("retry_initiated")==1 &&
                 events.First(e=>e.kind=="retry_initiated").parent==events.First(e=>e.kind=="player_death").attempt,
                 "Revive/retry mismatch");
+            Frame(Page.Title);
+            var pair=new Siege((_,_,_)=>HitPart.Miss,7,mission:SkyRoute.All[7]);
+            while(pair.Phase==Phase.Arrival) pair.Step(.01f,default);
+            Frame(Page.Battle,pair);
+            Check(pair.Dragons.Length==2,"Expected twin encounter");
+            pair.StudyFinishDragon();
+            Frame(Page.Battle,pair);
+            Check(Count("boss_encountered")==1 && Count("boss_defeated")==0,"Premature twin credit");
+            pair.StudyFinishDragon();
+            Frame(Page.Battle,pair);
+            Frame(Page.Battle,pair);
+            Check(Count("boss_defeated")==1 && Count("level_completed")==1,"Duplicate boss reward");
+            Frame(Page.Story);
+            Frame(Page.Story);
+            Check(Count("story_page")==1,"Repeated story page");
             test.Visibility(focus:false);
             test.Visibility(pause:true);
             time+=1800000;

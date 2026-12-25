@@ -73,7 +73,7 @@ namespace Emberkeep
         bool studyInitialized;
         void StudyFrame(double dt,bool moving)
         {
-            try { study?.Session?.Frame(dt,page,story.PageIndex,game,campaign,afterPractice==null,practice.Lesson,moving); }
+            try { study?.Session?.Frame(dt,page,story.StudyPageIndex,game,campaign,afterPractice==null,practice.Lesson,moving); }
             catch { study?.Dispose(); study=null; }
         }
 #endif

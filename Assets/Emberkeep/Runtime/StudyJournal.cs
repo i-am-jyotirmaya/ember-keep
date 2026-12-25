@@ -96,7 +96,8 @@ namespace Emberkeep
                 while(true)
                 {
                     if(!stop && !export && pending<32) wake.WaitOne(5000);
-                    if(purge) break;
+                    if(purge || stop && pending==0) break;
+                    if(!export && pending==0) continue;
                     bool snapshot=export;
                     export=false;
                     try

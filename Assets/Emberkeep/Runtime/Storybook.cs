@@ -25,6 +25,10 @@ namespace Emberkeep
         readonly Action<Cue> sound;
         readonly CanvasGroup fade;
         int first,last,index;
+#if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
+        // The audio mix can deliberately hide cinematic page numbers.
+        internal int StudyPageIndex => index;
+#endif
         Action finish,restart,close;
         bool confirm,gallery;
         float age;
