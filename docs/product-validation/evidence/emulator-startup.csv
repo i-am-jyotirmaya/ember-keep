@@ -1,0 +1,27 @@
+reference,sample,capture_requested_s,view
+cold_activity_start,1,0.248,dark
+cold_activity_start,2,1.131,studio
+cold_activity_start,3,1.853,studio
+cold_activity_start,4,2.548,studio
+cold_activity_start,5,3.258,crest
+cold_activity_start,6,4.049,crest
+cold_activity_start,7,4.983,loading
+cold_activity_start,8,6.459,loading
+cold_activity_start,9,8.13,age gate
+cold_activity_start,10,9.013,age gate
+cold_activity_start,11,9.926,age gate
+cold_activity_start,12,10.856,age gate
+cold_activity_start,13,11.818,age gate
+cold_activity_start,14,12.77,age gate
+cold_activity_start,15,13.695,age gate
+cold_activity_start,16,14.741,age gate
+play_tap,1,2.763,page 1
+play_tap,2,6.35,page 1
+play_tap,3,10.082,page 2
+play_tap,4,13.716,page 2
+play_tap,5,17.191,page 3
+play_tap,6,20.661,page 3
+play_tap,7,24.155,page 4 start practice
+play_tap,8,28.403,page 4 start practice
+play_tap,9,32.698,page 4 start practice
+play_tap,10,36.739,page 4 start practice
