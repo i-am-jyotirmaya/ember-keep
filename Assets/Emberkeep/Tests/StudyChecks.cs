@@ -69,7 +69,11 @@ namespace Emberkeep
             Frame(Page.Battle,duel);
             Lose();
             test.Retrying();
-            Frame(Page.Battle,new Siege((_,_,_)=>HitPart.Miss,7));
+            var retry=new Siege((_,_,_)=>HitPart.Miss,7);
+            Frame(Page.Battle,retry);
+            retry.Step(.01f,new Orders{firing=true});
+            Frame(Page.Battle,retry);
+            Check(retry.BlockedShot!=null && Count("release_blocked")==0,"Arrival release mislabeled");
             Check(Count("player_death")==2 && Count("revive")==1 && Count("retry_initiated")==1 &&
                 events.First(e=>e.kind=="retry_initiated").parent==events.First(e=>e.kind=="player_death").attempt,
                 "Revive/retry mismatch");

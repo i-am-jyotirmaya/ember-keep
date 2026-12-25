@@ -173,7 +173,9 @@ namespace Emberkeep
             if(g.Pickups>catches) Action("catch");
             if(g.ShotsFired>shots) Action("fire");
             if(g.ShotsHit>hits) Action("hit");
-            if(g.BlockedShot!=null && blocked!=g.BlockedShot)
+            // The tap releasing Skip can also reach an arriving dragon in
+            // the same frame. Do not classify that UI gesture as a missed shot.
+            if(g.Phase==Phase.Fight && g.BlockedShot!=null && blocked!=g.BlockedShot)
                 Emit("release_blocked",g.BlockedShot switch {
                     "STOP TO AIM"=>"moving","NO AMMO"=>"empty","STUNNED" or "JAMMED"=>"disabled",_=>"early"});
             blocked=g.BlockedShot;
