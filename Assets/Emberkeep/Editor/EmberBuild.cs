@@ -28,9 +28,21 @@ namespace Emberkeep.Editor
         [MenuItem("Emberkeep/Build Google Play Bundle")]
         public static void AndroidRelease() => Android(true);
 
-        static void Android(bool release)
+        [MenuItem("Emberkeep/Build Offline Study APK")]
+        public static void AndroidStudy() => Android(false,true);
+
+        [Serializable] sealed class AdMode { public string mode=""; }
+
+        static void Android(bool release,bool study=false)
         {
+            if(study && (release || Resources.Load<TextAsset>("Emberkeep/PlayVerifier") ||
+                JsonUtility.FromJson<AdMode>(File.ReadAllText("Assets/Emberkeep/Resources/Emberkeep/Ads.json")).mode!="LocalTest"))
+                throw new BuildFailedException("Study builds require LocalTest, no purchase verifier and APK output.");
+            string[] symbols=PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Android).Split(';');
+            if(Array.IndexOf(symbols,"EMBERKEEP_STUDY")>=0)
+                throw new BuildFailedException("Use AndroidStudy instead of setting EMBERKEEP_STUDY globally.");
             string output = release ? "Builds/Android/Emberkeep.aab" : "Builds/Android/Emberkeep-Preview.apk";
+            if(study) output="Builds/Android/Emberkeep-Study.apk";
             string[] args = Environment.GetCommandLineArgs();
             int outputArgument = Array.IndexOf(args, "-buildOutput");
             if (outputArgument >= 0 && outputArgument + 1 < args.Length)
@@ -41,6 +53,10 @@ namespace Emberkeep.Editor
             bool bundle=EditorUserBuildSettings.buildAppBundle;
             bool export=EditorUserBuildSettings.exportAsGoogleAndroidProject;
             bool custom=PlayerSettings.Android.useCustomKeystore;
+            string originalId=PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
+            string originalName=PlayerSettings.productName;
+            const string resolver="ProjectSettings/AndroidResolverDependencies.xml";
+            string dependencies=study && File.Exists(resolver)?File.ReadAllText(resolver):null;
             if (release && (!custom || string.IsNullOrWhiteSpace(PlayerSettings.Android.keystoreName) ||
                 string.IsNullOrWhiteSpace(PlayerSettings.Android.keyaliasName)))
                 throw new InvalidOperationException("Configure an upload key and alias in Android Publishing Settings first.");
@@ -51,6 +67,8 @@ namespace Emberkeep.Editor
                 throw new InvalidOperationException("Switch to the Android build profile before building.");
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)));
 #if UNITY_ANDROID
+            // A fresh batch import can build before the delayed profile callback.
+            if(study) AndroidAdPrivacy.DisableDiagnostics();
             var level=Symbols.level;
             var format=Symbols.format;
 #endif
@@ -65,9 +83,14 @@ namespace Emberkeep.Editor
                 EditorUserBuildSettings.buildAppBundle=release;
                 EditorUserBuildSettings.exportAsGoogleAndroidProject=false;
                 if (!release) PlayerSettings.Android.useCustomKeystore=false;
+                if(study)
+                {
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,originalId+".study");
+                    PlayerSettings.productName=originalName+" Study";
+                }
                 var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                     scenes=Scenes, locationPathName=output, target=BuildTarget.Android,
-                    extraScriptingDefines=release?Array.Empty<string>():new[]{"EMBERKEEP_REMINDER_TEST"}
+                    extraScriptingDefines=study?new[]{"EMBERKEEP_STUDY"}:release?Array.Empty<string>():new[]{"EMBERKEEP_REMINDER_TEST"}
                 });
                 if (report.summary.result!=BuildResult.Succeeded)
                     throw new Exception("Android build failed. Check the Unity log.");
@@ -81,6 +104,15 @@ namespace Emberkeep.Editor
                 PlayerSettings.Android.useCustomKeystore=custom;
                 EditorUserBuildSettings.exportAsGoogleAndroidProject=export;
                 EditorUserBuildSettings.buildAppBundle=bundle;
+                if(study)
+                {
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,originalId);
+                    PlayerSettings.productName=originalName;
+                    AssetDatabase.SaveAssets();
+                    if(dependencies!=null && File.Exists(resolver) &&
+                        File.ReadAllText(resolver)==dependencies.Replace($"\"{originalId}\"", $"\"{originalId}.study\""))
+                        File.WriteAllText(resolver,dependencies);
+                }
             }
         }
 

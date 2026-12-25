@@ -23,7 +23,7 @@ namespace Emberkeep.Editor
         [InitializeOnLoadMethod]
         static void WhenProfilesAreReady() => EditorApplication.delayCall+=DisableDiagnostics;
 
-        static void DisableDiagnostics()
+        internal static void DisableDiagnostics()
         {
             if(EditorUserBuildSettings.activeBuildTarget==BuildTarget.Android && EngineDiagnosticsSettings.enabled)
                 EngineDiagnosticsSettings.enabled=false;
@@ -94,6 +94,13 @@ namespace Emberkeep.Editor
             {
                 Remove(doc.Root,"uses-permission","android.permission.INTERNET");
                 Remove(doc.Root,"uses-permission","android.permission.ACCESS_NETWORK_STATE");
+            }
+            if(PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android).EndsWith(".study",StringComparison.Ordinal))
+            {
+                if(settings.mode!="LocalTest" || Resources.Load<TextAsset>("Emberkeep/PlayVerifier"))
+                    throw new BuildFailedException("Offline study configuration changed during build.");
+                Remove(doc.Root,"uses-permission","com.android.vending.BILLING");
+                Remove(doc.Root,"uses-permission","android.permission.POST_NOTIFICATIONS");
             }
             doc.Save(manifest);
             bool live=settings.mode=="Live";

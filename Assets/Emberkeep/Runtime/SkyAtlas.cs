@@ -19,7 +19,12 @@ namespace Emberkeep
         readonly Action<int,bool,bool,int> read;
         readonly Action back;
         readonly Action<Cue> play;
-        readonly Button[] tabs=new Button[5], islands=new Button[9];
+#if EMBERKEEP_STUDY
+        const int TabCount=4;
+#else
+        const int TabCount=5;
+#endif
+        readonly Button[] tabs=new Button[TabCount], islands=new Button[9];
         readonly Button prev,next,action,alternate;
         readonly TMP_Text kicker,title,body,objective,rewards,heading;
         readonly RawImage map,art,focus,rule;
@@ -587,8 +592,8 @@ namespace Emberkeep
             else if(taskCard.gameObject.activeSelf && (keys?.dKey.wasPressedThisFrame==true || pad?.buttonNorth.wasPressedThisFrame==true)) ShowBook();
             else if(replay.gameObject.activeSelf && (keys?.rKey.wasPressedThisFrame==true || pad?.buttonNorth.wasPressedThisFrame==true)) PreviewReplay();
             else if(keys?.tabKey.wasPressedThisFrame==true || pad?.rightShoulder.wasPressedThisFrame==true)
-                Switch((Tab)(((int)tab+1)%5));
-            else if(pad?.leftShoulder.wasPressedThisFrame==true) Switch((Tab)(((int)tab+4)%5));
+                Switch((Tab)(((int)tab+1)%TabCount));
+            else if(pad?.leftShoulder.wasPressedThisFrame==true) Switch((Tab)(((int)tab+TabCount-1)%TabCount));
             else if(keys?.leftArrowKey.wasPressedThisFrame==true || pad?.dpad.left.wasPressedThisFrame==true) Step(-1);
             else if(keys?.rightArrowKey.wasPressedThisFrame==true || pad?.dpad.right.wasPressedThisFrame==true) Step(1);
             else if(keys?.upArrowKey.wasPressedThisFrame==true || pad?.dpad.up.wasPressedThisFrame==true)

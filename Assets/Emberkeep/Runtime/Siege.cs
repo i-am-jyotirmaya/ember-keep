@@ -503,7 +503,7 @@ namespace Emberkeep
             return .225f+Min(.47f,delta.magnitude/2340);
         }
 
-        float PickupRange => Min(78*Size/Width,(right-left)*.12f);
+        internal float PickupRange => Min(78*Size/Width,(right-left)*.12f);
         public Chicken Nearby
         {
             get

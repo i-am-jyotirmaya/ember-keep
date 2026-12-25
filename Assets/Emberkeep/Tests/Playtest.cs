@@ -149,6 +149,21 @@ namespace Emberkeep
             }
             finally { Destroy(calendar); }
             int originalBalance=wallet.Balance,originalBest=best;
+            Train(()=>{},true);
+            Frames(200);
+            Check(practice.Lesson==Practice.Step.Reflect && game.Shots.Count==1 &&
+                game.ThreatenedHen(game.Shots[0])==game.Nearby && game.Nearby!=null,"Opening missed the hen");
+            Advance(.016f,new Orders{guard=true});
+            Frames(40);
+            Check(game.Returns==1 && game.Enemy<24 && game.HensLeft==4 &&
+                practice.Lesson==Practice.Step.Catch,"Opening counter did not save the hen");
+            Advance(.016f,new Orders{pickup=true});
+            Frames(45);
+            Advance(.016f,new Orders{aimPoint=game.Belly,firing=true});
+            Frames(64);
+            Check(practice.Lesson==Practice.Step.Ready && game.ShotsHit==1 &&
+                game.Pickups==1 && game.Health==5,"Rescue rehearsal did not finish");
+            Act(Choice.Home);
             Train();
             Frames(102);
             Check(game.Practice && game.Shots.Count==0 && practice.Lesson==Practice.Step.Move,

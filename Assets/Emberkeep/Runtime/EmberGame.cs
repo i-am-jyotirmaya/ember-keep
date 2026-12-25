@@ -109,7 +109,10 @@ namespace Emberkeep
             progress.Today(DateTime.Now,save.TutorialDone);
             reminders=new Reminders(progress,save);
             atlas=new SkyAtlas(hud,progress,save,SelectStage,ReadBook,()=>Act(Choice.Home),audioBed.Play,store,reminders);
-#if (UNITY_EDITOR || UNITY_ANDROID) && !EMBERKEEP_CHECK
+#if EMBERKEEP_STUDY
+            // No ad session, age collection, store initialization or sign in.
+            ads=null;
+#elif (UNITY_EDITOR || UNITY_ANDROID) && !EMBERKEEP_CHECK
             ads=new AdSession(hud,store,progress);
             atlas.ChapterBreak=ads.ChapterBreak;
 #else
@@ -213,6 +216,11 @@ namespace Emberkeep
 
         void NewCampaign()
         {
+#if EMBERKEEP_STUDY
+            // FinishPractice sets TutorialSeen before re-entering here. Show
+            // the intact, skippable story once, then launch a fresh scored duel.
+            if(FirstTime) { Train(NewCampaign,true); return; }
+#endif
             Chapter(0,()=>
             {
                 if(FirstTime) Train(()=>Launch(0,true));
@@ -228,11 +236,11 @@ namespace Emberkeep
             HurtVoice=audioBed.HurtVoice,HenVoice=audioBed.HenVoice,Discharge=fx.Discharge
         };
 
-        void Train(Action after=null)
+        void Train(Action after=null,bool rescue=false)
         {
             campaign=false;
             afterPractice=after;
-            practice.Begin(after==null);
+            practice.Begin(after==null,rescue);
             game=EncounterGame(0,new Diamonds(0));
             game.Practice=true;
             fx.Reset();

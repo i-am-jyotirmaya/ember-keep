@@ -195,7 +195,7 @@ namespace Emberkeep
                 ControlMenu.Place(b,x,y,w,80,30);
                 b.GetComponentInChildren<TMP_Text>(true).text=label;
             }
-#if (UNITY_EDITOR || UNITY_ANDROID) && !EMBERKEEP_CHECK
+#if (UNITY_EDITOR || UNITY_ANDROID) && !EMBERKEEP_CHECK && !EMBERKEEP_STUDY
             Link(startGroup,-133,-295,250,"WORLD MAP",Choice.Atlas);
             Link(startGroup,133,-295,250,"PRIVACY",Choice.Privacy);
 #else

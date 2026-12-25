@@ -9,6 +9,11 @@ namespace Emberkeep
 {
     internal sealed partial class SkyAtlas
     {
+#if EMBERKEEP_STUDY
+        static bool ShowReminders => false;
+#else
+        static bool ShowReminders => Application.platform==RuntimePlatform.Android;
+#endif
         Reminders reminders;
         GildedPanel bookPanel,settingsPanel;
         Button taskCard,reminderButton,replay,taskFight,taskReminders;
@@ -184,7 +189,7 @@ namespace Emberkeep
                 captions[i].color=C(owned?Gold:0xb5c5de);
                 stamps[i].color=i<(d.stamps>0 && d.stamps%5==0?5:d.stamps%5)?Color.white:C(0x707896,.65f);
             }
-            taskReminders.gameObject.SetActive(Application.platform==RuntimePlatform.Android);
+            taskReminders.gameObject.SetActive(ShowReminders);
             Caption(taskFight,unlocked?"FIND FIGHT":"CHAPTER 1");
         }
 
@@ -216,7 +221,7 @@ namespace Emberkeep
         void TaskLayout()
         {
             bool mapVisible=tab==Tab.Map && !library;
-            bool android=Application.platform==RuntimePlatform.Android;
+            bool android=ShowReminders;
             infoStrip.gameObject.SetActive(!mapVisible);
             taskCard.gameObject.SetActive(mapVisible);
             reminderButton.gameObject.SetActive(mapVisible && android);

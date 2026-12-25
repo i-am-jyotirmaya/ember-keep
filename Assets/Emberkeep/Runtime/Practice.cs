@@ -23,7 +23,7 @@ namespace Emberkeep
         readonly RectTransform playIcon;
         readonly Vector2 iconHome;
         int last=-1;
-        bool replay;
+        bool replay,rescue;
 
         internal Practice(Hud hud,Action<Choice> send)
         {
@@ -78,11 +78,12 @@ namespace Emberkeep
             }
         }
 
-        internal void Begin(bool replay)
+        internal void Begin(bool replay,bool rescue=false)
         {
             this.replay=replay;
+            this.rescue=rescue;
             last=-1;
-            Lesson=Step.Move;
+            Lesson=rescue?Step.Watch:Step.Move;
             timer=0;
         }
 
@@ -93,8 +94,17 @@ namespace Emberkeep
         // A premature press cannot put a first-time player on cooldown.
         internal bool Prepare(Siege g,ref Orders orders,float dt)
         {
-            if(g.Pickups==0) Lesson=g.Nearby!=null?Step.Catch:Step.Move;
+            // In the study, reverse the rehearsal. Stage only the perch.
+            // Cinder targets Pip and the regular simulation resolves the rescue.
+            if(rescue && g.Returns==0)
+            {
+                g.Flock[1].Place(g.Player-.71f*g.PickupRange,0);
+                if(g.Phase==Phase.Fight && g.Shots.Count==0) g.Cast(g.Lead);
+            }
+            else if(rescue && g.Pickups==0 && g.Shots.Count>0) Lesson=Step.Return;
+            else if(g.Pickups==0) Lesson=g.Nearby!=null?Step.Catch:Step.Move;
             else if(g.ShotsHit==0) Lesson=Step.Aim;
+            else if(rescue) Lesson=Step.Ready;
             else if(Lesson==Step.Aim)
             {
                 Lesson=Step.Watch;
@@ -106,7 +116,7 @@ namespace Emberkeep
                 if(g.Shots.Count>0 && g.Shots[0].spell==Spell.Fire && g.Shots[0].progress>=Siege.ReflectAt)
                     Lesson=Step.Reflect;
             }
-            if(g.Returns>0)
+            if(!rescue && g.Returns>0)
                 Lesson=g.Shots.Count>0?Step.Return:Step.Ready;
             if(Lesson>=Step.Watch)
             {
@@ -147,9 +157,18 @@ namespace Emberkeep
                 Step.Return=>("PERFECT TIMING","The shot flies back to Cinder."),
                 _=>("TRAINING COMPLETE","Dodge while the shield recharges for "+Siege.ReflectSeconds+" seconds.")
             };
+            if(rescue) line=Lesson switch {
+                Step.Watch=>("PIP   “Cinder, why are you attacking us?”","Watch the fireball. Marigold is in its path!"),
+                Step.Reflect=>("SAVE MARIGOLD!",touch?"Tap the shield to send the fireball back.":"Press "+hud.Menu.GuardKey+" to send the fireball back."),
+                Step.Return=>("HEN SAVED!","Cinder’s own fire flies back at him."),
+                Step.Move=>("FIND A HEN",move+" to roll beside a hen."),
+                Step.Catch=>("HEN SAVED!",touch?"Tap the net for three eggs.":"Press "+hud.Menu.PickupKey+" for three eggs."),
+                Step.Aim=>("BREAK THE SPELL","Stop moving. "+aim+"."),
+                _=>("PIP   “That’s my friend up there!”","What happened to Cinder earlier tonight?")
+            };
             title.text=line.Item1;
             tip.text=line.Item2;
-            Caption(action,Lesson==Step.Ready?(replay?"DONE":"PLAY"):"SKIP");
+            Caption(action,Lesson==Step.Ready?(replay?"DONE":rescue?"STORY":"PLAY"):"SKIP");
         }
 
         internal void Highlight(Siege g,Inlay ink,float width,float time,bool touch)
