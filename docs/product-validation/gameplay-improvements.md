@@ -2,6 +2,22 @@
 
 The register below preserves the Checkpoint 1 prioritization. Checkpoint 2 results supersede the proposals where indicated. Priority reflects severity and likely exposure. P0 blocks reliable play, P1 materially affects satisfaction or validation, P2 improves polish and differentiation, P3 is optional. Effort for one developer is S up to one day, M two to four days, L five or more days, excluding recruitment and review. Risk refers to technical regression potential.
 
+## Checkpoint 3 · revive continuity
+
+**R1 · P0 · S / medium risk.** A player reported a dragon returning to full health and spinning after revival. That exact visual symptom was not reproduced in the baseline seed. Both revive paths did clear projectiles, restart attack planning, reset phase time, clear statuses and change ammo and cooldowns. A stale result action could reach the restart path. These are confirmed continuity failures.
+
+| Seed 7 or UI check | Before | After |
+|---|---|---|
+| Paid and rewarded revive | Next attack changed from 1.724585 s to 2.65 s | Both retained 1.724585 s and phase time 16.58028 s |
+| Dragon simulation coordinates and health | Both paths already retained 13 HP at (0.58, 372.25) in the probe | Same measured HP and pose. No separate health-only fix claimed. |
+| Other shots and state | Defeat or revive cleared remaining shots. Shield timing and ammunition reset. | Lethal shot consumed once. Four other shots survived the regression case. Preserve eggs, active effects, streak timing, movement and shield cooldowns. |
+| UI and currency | A delayed retry had no page guard | Simulated gem-button invocation and stale retry retained the same duel at 9 HP and (0.55, 375.88), attack 1.666251 s, clock 17.80031 s. Three gems became zero once. |
+| Pip | Advertised three-heart return and two seconds of protection | Same return, capped by maximum life. Zero health would immediately lose the duel. The payment and revive count still apply. |
+
+The fix freezes the defeated duel, continues its existing simulation in place and restricts Retry to valid pages. Existing game saves are unchanged. An actual retry still starts a new attempt. Test both outcomes with a physical device and an authorized test ad before treating the reported spin as closed. No live ads or transactions were used.
+
+**A1 / V1 · P1 · M / medium risk.** The two opening builds previously provided no event evidence. The [measured local runs](evidence/checkpoint-3/README.md) show that a guided reflection, voluntary skip and scored combat can now be distinguished. The Cinder arm includes the concurrent dialogue, timed flashback and focus shade. This compares the complete opening experiences. It cannot isolate the effect of the shade or dialogue by itself. Use [independent participants](playtesting-plan.md) to evaluate clarity, frustration and voluntary return before deciding which opening belongs in the game.
+
 ## Checkpoint 2 results
 
 [Side-by-side Android evidence](evidence/checkpoint-2/README.md) · [QA log](implementation-progress.md) · [Performance and saves](performance-audit.md)

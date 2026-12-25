@@ -6,8 +6,24 @@
 |---|---|---|
 | 1 · Audit | Complete for review | [Commercial and first-session audit](game-audit.md), [ranked work and balance](gameplay-improvements.md), [signature proposals](signature-mechanic.md), [technical QA](performance-audit.md) |
 | 2 · Gameplay | Implemented and checked locally | [Results](gameplay-improvements.md#checkpoint-2-results) · [Android captures and local builds](evidence/checkpoint-2/README.md). Human and hardware validation pending. |
-| 3 · Measurement and testing | Design only | [Analytics and dashboard](analytics-design.md), [return hypotheses](retention-strategy.md), [20-player protocol](playtesting-plan.md). No one recruited and no data collection enabled. |
+| 3 · Measurement and testing | Implemented and tested locally | [Offline recorder and protected dashboard](analytics-design.md), [20-player pilot](playtesting-plan.md), [Android and synthetic evidence](evidence/checkpoint-3/README.md). No participant observations or deployment. |
 | 4 · Readiness | Preliminary review only | [Marketing and ten clips](marketing-strategy.md), [monetization](monetization-review.md), [readiness gates](launch-readiness.md). No release action. |
+
+## Checkpoint 3 implementation log
+
+Approved scope covers measurement, the opening comparison and revive continuity. Work stayed on the feature branch. No deployment, publication, live requests, recruitment or change to monetization. Checkpoint 4 is pending.
+
+| Commit | Work and priority | Verification and outcome |
+|---|---|---|
+| `6e720bc` | R1 · P0 · preserve the frozen duel | [Attack timing and save evidence](gameplay-improvements.md#checkpoint-3--revive-continuity). Existing Play Mode combat and privacy checks passed. |
+| `93720a5` | A1 · P1 · optional Android journal and picker | No prior game event sink. New recording is gated to the offline study builds. Decline, opt-in, export and erase exercised. |
+| `97a7c31`, `2a28bc5` | A1 · P1 · timing, story identity and Skip attribution | Measured pre-control time fell from 6,183 gameplay ms to zero. Three observed cinematic pages per final test trace. No false blocked releases. Twin boss regression added. |
+| `95ea679` | A1 · P1 · private Flask and SQLite dashboard | No prior analytics view. Two authenticated QA imports added 60 records total and zero duplicates. Withdrawal removed all 60. Viewer and owner restrictions tested. |
+| `7d6ed7b` | V1 · P1 · randomized pilot tooling | Blank assignment file produced five open slots in each combination of experience and arm. Zero actual observations. Synthetic test excludes assisted and prompted activity. |
+
+**Risk and rollback.** The medium-risk instrumentation is isolated by study build defines. Use the standard build to omit the recorder and export activity, or decline/erase on a study profile. Remove the local database and private study material under the retention policy when retiring the tool. Reverting R1 would restore disruptive resets, so repeat the same-duel tests for any replacement. Keep the source manifest with candidate hashes. The working-copy opening revision is not part of the checkpoint commits.
+
+**Verification boundary.** [Evidence](evidence/checkpoint-3/README.md) records the build inputs, lab environment, test failures and corrections, sample limits and remaining real-device gates. The Unity console was not cleared. The test emulator and private ADB server were stopped. No independently observed player behavior or market outcome is claimed.
 
 ## Checkpoint 2 implementation log
 

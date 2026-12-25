@@ -2,6 +2,10 @@
 
 **Scope** — Local runs on 25 December 2026. See [test record](implementation-progress.md) for provenance. Hardware scores remain provisional.
 
+## Checkpoint 3 addendum
+
+[Offline Android QA](evidence/checkpoint-3/README.md) used software rendering at 1600 × 720. Observed slow frame windows demonstrate the detector only. No hardware or battery conclusion follows. Samples use active-play unscaled frame time over ten seconds. UI steps and pauses are outside that window. Serialization, retries, file rotation and snapshot copying run off the combat thread. The writer accepts up to 256 pending events. Temporary storage and overflow tests passed. The UI still creates a small event object on changes, and the private choice is handled on the menu thread. No measured production frame-time delta, exact launch timing, abrupt process termination test or on-device backup test is available. Repeat physical low-end tests with recording both enabled and declined.
+
 ## Checkpoint 2 evidence
 
 The same host and disposable AVD configuration were used with new [offline Android builds](evidence/checkpoint-2/README.md). The Cinder-first APK was installed over an earlier study preview and restored its campaign. For the timed opening only, the generated test app's data on that temporary device was reset. The control had its own fresh ID. No regular install was reset. No physical Android phone was identified for this run.

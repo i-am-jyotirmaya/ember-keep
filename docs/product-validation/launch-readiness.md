@@ -1,13 +1,13 @@
-# Readiness decision · Checkpoint 2
+# Readiness decision · Checkpoint 3
 
 **Continue iterating.** There is enough observable skill expression to keep the core loop. The game has not earned a public launch recommendation. The reproducible save failure is fixed in synthetic tests. Keep the new opening in the offline variants until movement, comprehension and voluntary retry are observed. No merge, external communication, deployment, publication, advertising spend or production change is included.
 
 ## Current decision
 
-The [approved gameplay work](gameplay-improvements.md#checkpoint-2-results) passed local regression checks. Two [separately identified Android variants](evidence/checkpoint-2/README.md) are available for a hardware smoke pass. No retention lift has been measured.
+The [approved gameplay work](gameplay-improvements.md#checkpoint-2-results) passed local regression checks. Two [instrumented, separately identified Android variants](evidence/checkpoint-3/README.md) are available for a hardware smoke pass. No retention lift has been measured.
 
 - **Before recruitment** — preserve the intended source revision including the existing working changes, validate an on-device migration and rollback with a disposable save, and test readable cues, uninterrupted touch, pause, restore and memory on physical Android phones.
-- **At Checkpoint 3** — independently review the proposed consent, offline collection and dashboard access controls. No telemetry is running. The [study protocol](playtesting-plan.md) separates prompted rehearsal from live play.
+- **Measurement gate** — optional recording, manual exports, role checks, coverage controls and withdrawal passed local checks. Review actual participant consent, transfer and deletion procedures before enrollment. The [study protocol](playtesting-plan.md) separates assisted, required, unknown and voluntary play. Review R1 on hardware with an authorized rewarded-ad test, including a delayed callback and rapid taps. No public launch or study distribution is authorized.
 - **Keep deferred** — new signature mechanics, B1/B2 tuning and all commercial experiments. Checkpoint 4 remains open.
 
 ## Checkpoint 1 gates at entry
