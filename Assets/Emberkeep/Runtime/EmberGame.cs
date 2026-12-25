@@ -30,7 +30,6 @@ namespace Emberkeep
             void Return(bool rewarded)
             {
                 if(!Current() || !fallen.Revive(rewarded)) return;
-                fx.Reset();
                 if(fallen.Mission.watch) { progress.Watch.defeated=false; progress.Save(); }
                 Change(Page.Battle);
             }
@@ -320,6 +319,8 @@ namespace Emberkeep
                     OpenAtlas(library:true);
                     break;
                 case Choice.Play:
+                    // An already revived duel must ignore stale result clicks.
+                    if(paying || page is not (Page.Title or Page.Result)) return;
                     if(JourneyResult()) return;
                     if(page==Page.Result && campaign && save.CanResume && game.Phase==Phase.Defeat)
                     { ResumeCampaign(); return; }

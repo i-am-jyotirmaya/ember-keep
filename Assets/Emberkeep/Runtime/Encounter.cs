@@ -106,14 +106,6 @@ namespace Emberkeep
             };
         }
 
-        public void ResetAttack()
-        {
-            Plan();
-            midVolley=false;
-            Focus=Gape=Charge=0;
-            next=1.85f+Slot*1.3f;
-        }
-
         void Steer(float dt)
         {
             turn-=dt;

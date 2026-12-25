@@ -592,8 +592,7 @@ namespace Emberkeep
             Lose(run);
             Check(run.CanRevive && savedBalance==3 && run.Revive(),"Cannot revive after earning");
             Check(savedBalance==0 && !run.Revive() && run.Phase==Phase.Fight && run.Health==3 &&
-                run.Enemy==remaining && run.Shots.Count==0 && run.Immunity>0 &&
-                run.PlayerStatus.Latest==Element.Plain,"Invalid recovery state");
+                run.Enemy==remaining && run.Immunity>0,"Invalid recovery state");
             Lose(run);
             Check(!run.Revive() && purse.Balance==0,"Spent without funds");
             for(int i=0;i<3;i++) purse.Earn();
@@ -752,7 +751,7 @@ namespace Emberkeep
                 for(int i=0;i<56;i++) duel.Step(.01f,default);
                 Check(duel.Enemy==(element==Element.Fire?33:35),"Return burn damage");
             }
-            Act(Choice.Play);
+            Launch(0,false);
             Frames(95);
             Vector4 PoseChannel(Transform bone,string channel)
             {
@@ -778,7 +777,7 @@ namespace Emberkeep
             Frames(30);
             Check(!scene.keep.shield.gameObject.activeSelf,"Shield failed to lower");
             Check(audioBed.samples[(int)Cue.Splat]!=null,"Missing splat audio");
-            Act(Choice.Play);
+            Launch(0,false);
             Frames(95);
             // A second finger must not aim or fire while the first is moving.
             bool oldTouch=touch;
@@ -822,7 +821,7 @@ namespace Emberkeep
                     Advance(1/60f,new Orders {destination=bird.x});
                 Check(game.Nearby==bird,"Pickup out of reach");
             }
-            Act(Choice.Play);
+            Launch(0,false);
             Frames(95);
             WalkTo(game.Flock[0]);
             Check(game.Eggs==5,"Auto pickup");
@@ -853,7 +852,7 @@ namespace Emberkeep
             Check(game.HensLeft==4 && game.Flock[0].Live,"Timed refill");
             touch=oldTouch;
 
-            Act(Choice.Play);
+            Launch(0,false);
             Frames(95);
             // Let the first fireball hurt Pip in an empty lane. Bait the
             // second above a live hen, then move away before it lands.

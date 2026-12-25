@@ -244,18 +244,12 @@ namespace Emberkeep
                 if(!CanRevive || !Wallet.Spend((int)RevivePrice)) return false;
                 DiamondRevives++;
             }
+            // Resume the frozen simulation. Only Pip's life and the existing
+            // safety window change. In particular, do not re-plan a volley.
             ReviveCount++;
             Phase=Phase.Fight;
-            PhaseTime=0;
             Health=Min(3,FullLife);
-            Eggs=Max(Eggs,3);
-            PlayerStatus.Clear();
-            Shots.Clear();
-            Guard=Cooldown=velocity=settle=planted=Hurt=Shake=kickTime=NetTime=nextShot=0;
-            Aimed=false;
-            foreach(var d in Dragons) if(d.Alive) d.ResetAttack();
             Immunity=2;
-            BlockedShot=null;
             DefeatTip=null;
             Tell("BACK IN ACTION");
             Signal?.Invoke(Cue.Revive,new Vector2(ScreenPlayer,773));
@@ -319,10 +313,10 @@ namespace Emberkeep
                 return;
             }
 
-            if(PlayerStatus.Tick(dt))
+            if(PlayerStatus.Tick(dt) && !(Revived && Immunity>1))
             {
                 Wound(.5f,new Vector2(ScreenPlayer,749));
-                if(Phase==Phase.Defeat) { Shots.Clear(); return; }
+                if(Phase==Phase.Defeat) return;
             }
             foreach(var enemy in Dragons)
             {
@@ -699,13 +693,12 @@ namespace Emberkeep
                         Wound(p.technique==Technique.Inferno?1:p.element==Element.Fire?.5f:1,p.position,p);
                     }
                 }
-                if(Phase!=Phase.Fight)
-                {
-                    Shots.Clear();
-                    return;
-                }
+                // Consume the lethal hit once. Other in-flight attacks, eggs
+                // and counters stay exactly where they were until a revive.
                 if(spent) Shots.RemoveAt(i);
                 else Shots[i]=p;
+                if(Phase==Phase.Defeat) return;
+                if(Phase!=Phase.Fight) { Shots.Clear(); return; }
             }
         }
 
@@ -766,7 +759,6 @@ namespace Emberkeep
             DefeatTip=NestLost?null:source.HasValue?CounterTip(source.Value):
                 "Burn finished you. Reflect fire before it hits.";
             Phase=Phase.Defeat;
-            PhaseTime=0;
             Signal?.Invoke(Cue.Lost,pos);
         }
 

@@ -52,6 +52,31 @@ namespace Emberkeep
                 if(!value) throw new InvalidOperationException(message);
             }
             CheckReleases();
+            foreach(bool reward in new[]{false,true})
+            {
+                var duel=new Siege((_,_,_)=>HitPart.Miss,7,new Diamonds(6));
+                duel.Restore(new Record {halfHearts=1});
+                duel.SetRail(.04f,.96f);
+                while(duel.Phase==Phase.Arrival) duel.Step(.01f,default);
+                duel.Lead.Health=13;
+                duel.Step(.01f,new Orders {guard=true});
+                for(int j=0;j<40;j++) duel.Step(.01f,default);
+                for(int j=0;j<4;j++) duel.Shots.Add(new Shot {spell=Spell.Egg,duration=1});
+                duel.Shots.Add(new Shot {spell=Spell.Fire,duration=.01f,target=duel.Player,element=Element.Fire});
+                duel.Step(.01f,default);
+                var dragon=duel.Lead;
+                var pose=dragon.Boss;
+                float cooldown=duel.Cooldown,time=duel.Time,phase=duel.PhaseTime;
+                int ammo=duel.Eggs;
+                Expect(duel.Phase==Phase.Defeat && duel.Shots.Count==4,"Lost surviving shots on defeat");
+                duel.Step(5,default);
+                Expect(duel.Revive(reward) && !duel.Revive(reward) && duel.Lead==dragon &&
+                    dragon.Health==13 && dragon.Boss==pose && duel.Time==time && duel.PhaseTime==phase &&
+                    duel.Cooldown==cooldown && cooldown>0 && duel.Shots.Count==4 && duel.Eggs==ammo &&
+                    duel.Wallet.Balance==(reward?6:3),"Revive restarted the duel or spent twice");
+                for(int j=0;j<60;j++) duel.Step(.01f,default);
+                Expect(duel.Health==3,"Lethal burn repeated through revive protection");
+            }
             foreach(int halfHearts in new[]{1,2})
             {
                 var fresh=new Siege((_,_,_)=>HitPart.Miss,9,new Diamonds(3),1);
