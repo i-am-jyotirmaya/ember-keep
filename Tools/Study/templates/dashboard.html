@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="hero"><div><small>PLAYTEST RESEARCH &nbsp; / &nbsp; 01</small><h1>Opening comparison</h1>
+<p>Observed play from voluntary offline exports. All dates use UTC.</p></div>
+<div class="stamp">{{data.count if data.count==0 or data.count>=5 else 'Under 5'}} observed installations</div>
+</section>
+<form class="filters" method="get">
+<label>First observed<input type="date" name="cohort" value="{{cohort}}" max="{{today}}"></label>
+<label>Through<input type="date" name="until" value="{{cutoff}}" max="{{today}}"></label>
+<label>First version<select name="version"><option value="">All versions</option>
+{% for v in data.versions %}<option {{'selected' if request.args.version==v}}>{{v}}</option>{% endfor %}</select></label>
+<label>Opening<select name="arm"><option value="">Both openings</option>
+{% for key,label in labels.items() %}<option value="{{key}}" {{'selected' if request.args.arm==key}}>{{label}}</option>{% endfor %}</select></label>
+<button>Apply</button><a href="/">Reset</a>
+</form>
+{% if data.count < 5 %}
+<article class="empty"><small>AWAITING EVIDENCE</small>
+<h2>{{'No observations in this selection' if not data.count else 'Fewer than five installations'}}</h2>
+<p>Results appear once five installations are available. Each opening needs its own sample.<br>Missing exports are unknown. No rates have been assigned.</p></article>
+{% else %}
+{% if data.dropped %}<p role="status">At least {{data.dropped}} records lost. Coverage is incomplete.</p>{% endif %}
+<div class="grid cards">
+{% for label,n,combat in data.activity %}<article><small>{{label}}</small><b>{{n}}</b><p>{{combat}} in combat</p></article>{% endfor %}
+<article><small>FIRST OBSERVED</small><b>{{data.observed}}</b><p>On the selected day</p></article>
+</div>
+<div class="grid pair">
+<article><h2>From Play to combat</h2>
+<p>Median time and players reaching each action in the first session.</p>
+<table><thead><tr><th>Milestone</th>{% for label in data.arms %}<th>{{label}}</th>{% endfor %}</tr></thead>
+<tbody>{% for key in (data.arms.values() | first) %}<tr><th>{{key}}</th>
+{% for values in data.arms.values() %}<td>{{ values[key] }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+<p>Live reflection excludes practice. Tutorial and retry rates use their own eligible groups. Fewer than five timings hide the median.</p>
+</article>
+<article><h2>Sessions</h2><p>Active play through {{cutoff}}. Completed sessions only for duration.</p>
+{% for name,value in data.stats.items() %}<div class="row"><span>{{name}}</span><strong>{{value}}</strong></div>{% endfor %}
+<h3>Coverage limits</h3>
+<p>New installations and crash-free sessions are unavailable. An interrupted journal cannot establish a crash. Purchases and ads are inactive.</p>
+</article></div>
+<article><h2>Exact-day returns</h2>
+<p>First observed cohorts with confirmed, unprompted coverage through the full day. Activity excludes export-only visits.</p>
+<table><thead><tr><th>Day</th><th>Covered / mature</th><th>Active</th><th>Combat</th></tr></thead>
+{% for n,covered,mature,a,c in data.retention %}<tr><th>D{{n}}</th><td>{{covered}} / {{mature}}</td><td>{{a}}</td><td>{{c}}</td></tr>{% endfor %}
+</table><p>95% Wilson intervals. Under 50 eligible installations is directional. Missing files cannot establish population retention.</p>
+<details><summary>Working targets</summary>
+<p>Concerning below, promising from, strong from. D1 20 / 30 / 40%, D7 5 / 10 / 15%, D30 2 / 5 / 8%, tutorial 60 / 80 / 90%. Uncertain intervals cross a threshold.</p></details></article>
+<article><h2>Levels &amp; bosses</h2>
+{% if data.stages %}<table><thead><tr><th>Encounter</th><th>Clears / resolved</th><th>Open</th><th>Unique clears / starters</th></tr></thead>
+{% for row in data.stages %}<tr>{% for value in row %}<td>{{value}}</td>{% endfor %}</tr>{% endfor %}
+</table>{% else %}<p>Insufficient entries. Each encounter needs at least five distinct starters.</p>{% endif %}</article>
+<p>Breakdowns hide rows with fewer than five contributors. Bars show shares among visible rows.</p>
+<div class="grid thirds">
+{% for name,counts in data.summaries.items() %}<article><h2>{{name}}</h2>
+{% for label,n in counts.most_common() %}<div class="row"><span>{{label}}</span><strong>{{n}}</strong></div>
+<meter value="{{n}}" max="{{counts.values()|sum}}" aria-label="{{label}}"></meter>{% else %}<p>No group with five contributors.</p>{% endfor %}
+</article>{% endfor %}
+</div>
+{% endif %}
+{% if g.role=='owner' %}
+<details class="manage"><summary>Manage study data</summary>
+<div class="grid pair">
+<form action="/import" method="post" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<h2>Import one export</h2>
+<label>Participant-approved NDJSON<input type="file" name="journal" required></label>
+<label>Verified unprompted coverage through (optional)<input type="date" name="through" max="{{today}}"></label>
+<p>Leave blank for unknown coverage, prompted activity, lost records or a partial day. See the study protocol before attesting.</p>
+<button>Validate &amp; import</button>
+</form>
+<form action="/withdraw" method="post" autocomplete="off">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<h2>Withdraw an installation</h2>
+<label>Deletion code<input name="code" type="password" pattern="[a-f0-9]{32}" required></label>
+<label><input type="checkbox" name="confirm" value="yes" required> I verified this request. Delete all matching records.</label>
+<p>This permanently removes the installation and blocks reimport. Remove external copies separately.</p>
+<button class="danger">Erase records</button>
+</form></div></details>
+{% endif %}
+<footer>Ember Keep &nbsp; / &nbsp; Local study · schema 1</footer>
+{% endblock %}

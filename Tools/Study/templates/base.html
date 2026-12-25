@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ember Keep · Opening study</title>
+<style nonce="{{nonce}}">{% include "style.css" %}</style>
+</head>
+<body>
+<header><nav>
+<svg width="40" height="46" viewBox="0 0 40 46" aria-hidden="true">
+<path fill="#f9ba61" d="M2 3h7v6h7V3h8v6h7V3h7v23q0 9-18 18Q2 35 2 26Z"/>
+<path fill="#1c2b40" d="M11 24q0-4 4-7l1 4q5-4 4-10 17 14 0 25-9-5-9-12Z"/>
+<path fill="#ff8755" d="M17 28l4-7q6 7-1 11Z"/></svg>
+<strong>Ember Keep</strong><span class="badge">Opening study</span>
+{% if synthetic %}<span class="notice">SYNTHETIC ONLY</span>{% endif %}
+{% if g.role %}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{csrf}}">
+<span>{{g.role|title}}</span><button class="quiet">Sign out</button></form>{% endif %}
+</nav></header>
+<main>{% for message in get_flashed_messages() %}<p role="status">{{message}}</p>{% endfor %}
+{% block body %}{% endblock %}
+</main>
+</body></html>
