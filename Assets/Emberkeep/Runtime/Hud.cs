@@ -69,6 +69,7 @@ namespace Emberkeep
         Vector2 keyboardHome,touchHome;
         RectTransform basket;
         TMP_Text eggCount,fullNotice;
+        RawImage reloadBar;
         int lastEggs=-1;
         float expandSide=1;
         internal const int LowAmmoColor=0xff8a78;
@@ -262,6 +263,9 @@ namespace Emberkeep
             nextEgg=Icon(basket,"Loaded shell",shells[0],-38,36);
             GildedPanel.Type(eggCount,17,0,78,38,28);
             eggCount.name="Egg count";
+            reloadBar=Icon(basket,"Reload",Texture2D.whiteTexture,0,0);
+            reloadBar.rectTransform.pivot=new Vector2(0,.5f);
+            reloadBar.color=Inlay.C(Inlay.Aqua);
             fullNotice=Instantiate(ammunition,basket,false);
             fullNotice.name="Full basket";
             fullNotice.text="EGGS FULL";
@@ -479,13 +483,22 @@ namespace Emberkeep
             // and reveal the message only after it has enough room.
             float cart=g.ScreenPlayer*w-23*s;
             float time=g.FullBasketTime;
-            if(time>0 && !fullNotice.gameObject.activeSelf) expandSide=cart<(low+high)*.5f?1:-1;
-            float open=SmoothStep(0,1,Min(Siege.FullBasketSeconds-time,time)/.16f);
+            bool blocked=g.BlockedShot!=null;
+            bool show=time>0 || blocked;
+            if(show && !fullNotice.gameObject.activeSelf) expandSide=cart<(low+high)*.5f?1:-1;
+            float open=blocked?1:SmoothStep(0,1,Min(Siege.FullBasketSeconds-time,time)/.16f);
             float shift=expandSide*74*open;
             basket.sizeDelta=new Vector2(132+148*open,46);
             eggCount.rectTransform.anchoredPosition=new Vector2(17-shift,0);
             nextEgg.rectTransform.anchoredPosition=new Vector2(-38-shift,0);
-            fullNotice.gameObject.SetActive(time>0);
+            reloadBar.enabled=g.Reload>0 && g.Eggs>0 && g.Phase==Phase.Fight;
+            if(reloadBar.enabled)
+            {
+                reloadBar.rectTransform.anchoredPosition=new Vector2(-49-shift,-17);
+                reloadBar.rectTransform.sizeDelta=new Vector2(98*(1-g.Reload),4);
+            }
+            fullNotice.gameObject.SetActive(show);
+            Set(fullNotice,g.BlockedShot??"EGGS FULL");
             fullNotice.rectTransform.anchoredPosition=new Vector2(64*expandSide,0);
             fullNotice.color=Inlay.C(Inlay.Gold,InverseLerp(.86f,1,open));
             float scale=Min(s,Max(.5f,(high-low)/basket.sizeDelta.x));

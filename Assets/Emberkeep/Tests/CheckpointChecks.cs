@@ -6,6 +6,43 @@ namespace Emberkeep
 {
     internal sealed partial class CampaignSave
     {
+        static void CheckReleases()
+        {
+            foreach(int hz in new[]{30,60,120})
+            foreach(int ms in new[]{100,200,350,400,500,600,650,680,700,800})
+            {
+                var duel=new Siege((_,_,_)=>HitPart.Miss,13);
+                duel.SetRail(.04f,.96f);
+                void Frame(float dt,bool fire=false,float axis=0)
+                {
+                    var input=new Orders { aimPoint=duel.Belly,firing=fire,axis=axis };
+                    duel.AimAt(input);
+                    int steps=Mathf.CeilToInt(dt*100);
+                    for(int i=0;i<steps;i++)
+                    {
+                        duel.Step(dt/steps,input);
+                        input.firing=false;
+                    }
+                }
+                float frame=1f/hz;
+                while(duel.Phase==Phase.Arrival) Frame(frame);
+                Frame(frame,true);
+                for(float left=ms*.001f-frame;left>.00001f;left-=frame) Frame(Mathf.Min(frame,left));
+                bool ready=duel.Ready;
+                if(duel.BlockedShot!=null || ms<680 && ready || ms>680 && !ready)
+                    throw new InvalidOperationException("Unexpected reload or cue without a release");
+                Frame(frame,true);
+                if(duel.ShotsFired!=(ready?2:1) || duel.BlockedShot!=(ready?null:"TOO SOON"))
+                    throw new InvalidOperationException($"Release at {ms}ms, {hz}Hz");
+                for(int i=0;i<hz;i++) Frame(frame);
+                if(duel.BlockedShot!=null || duel.ShotsFired!=(ready?2:1))
+                    throw new InvalidOperationException("Stale cue or buffered shot");
+                Frame(frame,true,1);
+                if(duel.BlockedShot!="STOP TO AIM" || duel.ShotsFired!=(ready?2:1))
+                    throw new InvalidOperationException("Movement priority");
+            }
+        }
+
         // Real combat steps and JSON round-trips. No reads from, or writes
         // to, the local player's wallet, tutorial or collection.
         internal static void Check()
@@ -14,6 +51,7 @@ namespace Emberkeep
             {
                 if(!value) throw new InvalidOperationException(message);
             }
+            CheckReleases();
             var book=new ProgressBook(false);
             var purse=new Diamonds(0);
             var save=new CampaignSave(false);

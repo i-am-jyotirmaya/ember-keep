@@ -136,6 +136,8 @@ namespace Emberkeep
         public float FullBasketTime { get; private set; }
         public const float FullBasketSeconds=1.65f;
         public Vector2 Target { get; private set; }=new(.5f,350);
+        internal string BlockedShot { get; private set; }
+        float blockedTime;
         public float Reload => Clamp01(nextShot/(fast?.48f:.68f));
         public bool CanAim => Phase==Phase.Fight && settle<=0 && planted<=0 && !PlayerStatus.Stunned;
         public bool Ready => CanAim && Eggs>0 && nextShot<=0 && PlayerStatus.AttackRate>0;
@@ -202,6 +204,7 @@ namespace Emberkeep
             profile?.Today(now);
             Round=round;
             ReviveCount=DiamondRevives=0;
+            BlockedShot=null;
             Phase=Phase.Arrival;
             PhaseTime=Elapsed=velocity=Cooldown=Guard=Immunity=Hurt=kickTime=0;
             FullBasketTime=NoticeTime=nextShot=settle=planted=NetTime=Shake=0;
@@ -247,6 +250,7 @@ namespace Emberkeep
             Aimed=false;
             foreach(var d in Dragons) if(d.Alive) d.ResetAttack();
             Immunity=2;
+            BlockedShot=null;
             Tell("BACK IN ACTION");
             Signal?.Invoke(Cue.Revive,new Vector2(ScreenPlayer,773));
             return true;
@@ -324,7 +328,17 @@ namespace Emberkeep
             // A movement request always wins over a simultaneous click.
             // Discard the click, including during braking. Never queue it.
             bool launch=input.firing && Ready && Aimed && !input.Moving;
-            if(input.firing && (input.Moving || settle>0)) Tell("STOP TO AIM");
+            // Explain the rejected edge at the basket. Never enqueue it or
+            // overwrite a hazard warning. A cancelled drag has no firing edge.
+            if(BlockedShot!=null && (launch || (blockedTime-=dt)<=0)) BlockedShot=null;
+            if(input.firing && !launch)
+            {
+                BlockedShot=Phase==Phase.Arrival?"WAIT":PlayerStatus.Stunned?"STUNNED":
+                    input.Moving || settle>0?"STOP TO AIM":Eggs==0?"NO AMMO":
+                    PlayerStatus.AttackRate<=0?"JAMMED":nextShot>0 || planted>0?"TOO SOON":
+                    !Ready?"WAIT":"AIM FIRST";
+                blockedTime=.48f;
+            }
             if(launch) planted=.36f;
             if(planted>0)
             {
