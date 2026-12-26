@@ -1,14 +1,19 @@
-# Readiness decision · Checkpoint 3
+# Readiness decision · Checkpoint 4 · 26 December 2026
 
-**Continue iterating.** There is enough observable skill expression to keep the core loop. The game has not earned a public launch recommendation. The reproducible save failure is fixed in synthetic tests. Keep the new opening in the offline variants until movement, comprehension and voluntary retry are observed. No merge, external communication, deployment, publication, advertising spend or production change is included.
+**Proceed to closed testing.** The [Android evidence](evidence/checkpoint-4/README.md) supports a limited test of Cinder first and same-duel revives. Public launch remains premature. The owner approved the opening on the tablet study build. There is no independent evidence of enjoyment, comprehension or voluntary return yet.
 
-## Current decision
+## Release status
 
-The [approved gameplay work](gameplay-improvements.md#checkpoint-2-results) passed local regression checks. Two [instrumented, separately identified Android variants](evidence/checkpoint-3/README.md) are available for a hardware smoke pass. No retention lift has been measured.
+Google Play received **1.0 (5) – Cinder first and revive fix** for a full rollout to the existing [closed Alpha track](https://play.google.com/console/u/0/developers/6133366737213124191/app/4975135979704104563/tracks/4701340745200245703). The approved fix restarted build 4's pending review. After automated checks finished, the [publishing overview](https://play.google.com/console/u/0/developers/6133366737213124191/app/4975135979704104563/publishing) listed build 5 alone under **Changes in review** and confirmed “Your changes are now in review.” Managed publishing was off. Google approval and availability to testers were still pending at the last check. No internal, open or production release, change of testers or countries, recruitment or advertising spend. Only the authorized privacy notice changed on the website.
 
-- **Before recruitment** — preserve the intended source revision including the existing working changes, validate an on-device migration and rollback with a disposable save, and test readable cues, uninterrupted touch, pause, restore and memory on physical Android phones.
-- **Measurement gate** — optional recording, manual exports, role checks, coverage controls and withdrawal passed local checks. Review actual participant consent, transfer and deletion procedures before enrollment. The [study protocol](playtesting-plan.md) separates assisted, required, unknown and voluntary play. Review R1 on hardware with an authorized rewarded-ad test, including a delayed callback and rapid taps. No public launch or study distribution is authorized.
-- **Keep deferred** — new signature mechanics, B1/B2 tuning and all commercial experiments. Checkpoint 4 remains open.
+Play estimated **219 MB** for new installs. The intentional touchscreen requirement excludes 19 models from build 3's catalog. Play reported zero affected installs across one phone, three tablets, six TVs and nine desktops. Build 5 had no further exclusions. The remaining Java mapping warning is expected with release minification off. Play recognized the native symbols for both uploads.
+
+## Decision gates
+
+1. **P0 · Delivery and saves.** Once Play reports availability, check a Play-installed upgrade from 3 to 5 and a clean install on separate profiles. Keep the existing save. Verify the opening, campaign checkpoint, mute setting, wallet, interruptions, boss state and both revive paths. The emulator exercised 3 → 4 and 4 → 5. A direct Play update still needs validation. For reproducible data loss, crashes or a blocked first duel, pause expansion, preserve a repro and ship a higher-code fix after approval. Avoid a reinstall that erases local progress.
+2. **P1 · Hardware.** Run the [phone and tablet matrix](performance-audit.md#device-gates-for-checkpoints-2-and-4) before broader distribution. Validate fast releases, aim, heat, battery, audio, frame pacing and readability on the actual Play build. The software-rendered emulator is unsuitable for sign-off.
+3. **P1 · Evidence of fun.** The Alpha package gives new players Cinder first and contains no study recorder. Its four observed opt-ins are enrollment only. Use the [separate 20-person study](playtesting-plan.md) for comparisons, with consent and withdrawal procedures reviewed first. Anyone already exposed to this opening cannot be an unassisted first-time control. Report prompted and voluntary sessions separately. The Play production-access counter and [testing rules](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en) are separate from product validation.
+4. **P1/P2 · Commercial readiness.** Refresh the [listing evidence](marketing-strategy.md) before public distribution. Keep live monetization, balance experiments and the [three signature proposals](signature-mechanic.md) deferred. Retain the original core while testing the hen rescue. Review privacy and audience decisions again if services change.
 
 ## Checkpoint 1 gates at entry
 
@@ -21,7 +26,5 @@ The [approved gameplay work](gameplay-improvements.md#checkpoint-2-results) pass
 | Technical T1 | AVD tests cover two aspect ratios. Performance evidence is software-rendered only. | Physical-device smoke pass, stable frame pacing, input, thermal, memory and resume checks on the actual candidate. No blanket compatibility claim. |
 | Measurement A1/V1 | Design and recruitment protocol only. | Validate consent and offline failure modes, authorized dashboard access, known event counts and denominator coverage. An observation-only pilot can run without analytics if consented. |
 | Commercial M1/K1 | Test-only inventory and stale artwork. | Isolate all test offers, refresh truthful materials, check candidate permissions, policy, store identity and target audience. Any commercial change requires its own review. |
-
-**After Checkpoint 2**, move to a small technical pilot when F1, privacy isolation and device smoke tests pass. **After Checkpoint 3**, recommend independent closed testing if the build and data boundaries are reliable. Capture the first 20 unassisted sessions and voluntary returns before drawing product conclusions.
 
 Consider a redesign only if players can reliably aim, catch and defend, yet repeatedly choose to stop because the next fight offers no interesting decision. Public-launch preparation requires repeatable quality, real unprompted return evidence with mature cohorts and uncertainty, an accurate listing and a separate owner decision. The [targets](analytics-design.md#provisional-interpretation) are hypotheses. No current retention value exists.

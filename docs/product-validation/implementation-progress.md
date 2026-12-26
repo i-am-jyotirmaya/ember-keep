@@ -1,4 +1,4 @@
-# Validation log · 25 December 2026
+# Validation log · 25–26 December 2026
 
 ## Checkpoints
 
@@ -7,11 +7,27 @@
 | 1 · Audit | Complete for review | [Commercial and first-session audit](game-audit.md), [ranked work and balance](gameplay-improvements.md), [signature proposals](signature-mechanic.md), [technical QA](performance-audit.md) |
 | 2 · Gameplay | Implemented and checked locally | [Results](gameplay-improvements.md#checkpoint-2-results) · [Android captures and local builds](evidence/checkpoint-2/README.md). Human and hardware validation pending. |
 | 3 · Measurement and testing | Implemented and tested locally | [Offline recorder and protected dashboard](analytics-design.md), [20-player pilot](playtesting-plan.md), [Android and synthetic evidence](evidence/checkpoint-3/README.md). No participant observations or deployment. |
-| 4 · Readiness | Preliminary review only | [Marketing and ten clips](marketing-strategy.md), [monetization](monetization-review.md), [readiness gates](launch-readiness.md). No release action. |
+| 4 · Readiness | Proceed to closed testing | [Build 5 evidence](evidence/checkpoint-4/README.md), [marketing and ten clips](marketing-strategy.md), [monetization](monetization-review.md), [readiness gates](launch-readiness.md). Google Play Alpha review submitted. |
+
+## Checkpoint 4 implementation log
+
+The owner approved Cinder first after hands-on review of the study opening. Authorization covered the existing Google Play Alpha track, the follow-up build 5 fix, and the privacy page for each. No other distribution, merge, production rollout, messaging, ad spend, store creative or tester change.
+
+| Commit | Work and priority | Verification and outcome |
+|---|---|---|
+| `5d2a0ce` | S1 · P1 · small change, medium release risk. Expose Cinder first to new Alpha campaigns with the regular package and offline privacy flow. | Build 3 continued on 4. A clean 4 reached dialogue, rescue, story and a scored duel. No study recorder in the Play package. |
+| `aa1044a` | M1 · P1 · small change, low risk. Bring the public privacy notice through build 4. | Compared the live hosting inventory before and after, then verified the returned page. Build 4 entered Play review. |
+| `f2c6483` | R2 · P1 · small change, low risk. Prevent a result-screen tap spending an egg after revive. | [Zero-shot control](evidence/checkpoint-4/README.md) retained 4/5 on build 4 and 5/5 on build 5. Next-frame pointer regression and offline reward passed. Both bundles passed preflight and 16 offline checks each. |
+| `397b9ba` | M1 · P1 · extend the notice to the authorized hotfix. | Verified the sole changed file and public content. Play restarted the pending review with only version 5 in closed Alpha. |
+| `6994c7c` | V1 · P1 · preserve experience and study evidence. | Matching private APKs each passed 15 offline checks, decline, opening order, scored duel and five-egg revive. Both remain local. Play's quick checks finished and the Alpha change entered Google review. Tester availability is pending. |
+
+**Rebuild risk.** Clean commits lack the concurrent working files used for both builds. Preserved private input archives alongside the signed bundles and matching symbol ZIPs. Restored each archive over its Git base in a disposable checkout and verified all 1,026 input hashes per candidate. Keep these archives private and retain the corresponding working files until integrated. No signing secrets were copied. A later fix should use a higher version code and repeat the update and fresh-profile checks.
+
+**Verification limits.** Editor combat and privacy checks, 58 synthetic event checks, six study and eight purchase verifier tests passed. Android evidence is emulator-only for both closed bundles. [Hardware gates](performance-audit.md#device-gates-for-checkpoints-2-and-4) and [independent observation](playtesting-plan.md) remain open. Play submission provides no evidence of tester delivery or voluntary return.
 
 ## Checkpoint 3 implementation log
 
-Approved scope covers measurement, the opening comparison and revive continuity. Work stayed on the feature branch. No deployment, publication, live requests, recruitment or change to monetization. Checkpoint 4 is pending.
+Approved scope covered measurement, the opening comparison and revive continuity. Work stayed on the feature branch. No deployment, publication, live requests, recruitment or change to monetization during Checkpoint 3.
 
 | Commit | Work and priority | Verification and outcome |
 |---|---|---|
