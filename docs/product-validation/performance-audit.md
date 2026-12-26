@@ -1,6 +1,19 @@
 # Technical and device audit
 
-**Scope** — Local runs on 25 December 2026. See [test record](implementation-progress.md) for provenance. Hardware scores remain provisional.
+**Scope** — Local runs on 25–26 December 2026. See [test record](implementation-progress.md) for provenance. Hardware scores remain provisional.
+
+## Checkpoint 4 · Android closed candidates
+
+Apple M6 host, macOS 27.0, Unity 6000.7.1f1. Temporary API 37 ARM64 AVD, 2 GB, 1600 × 720 landscape, 300 dpi, SwiftShader, audio disabled. The [QA record](evidence/checkpoint-4/README.md) covers the two staged updates and both fresh openings. A cold activity launch reported 634 ms for 4 and 400 ms for 5 on the respective fresh-profile runs. These single Android activity timings exclude the wait for interactive gameplay. They cannot establish a startup improvement.
+
+| Candidate | Positive present intervals | p50 / p95 (ms) | Battle PSS samples (KB) | Battle RSS samples (KB) |
+|---|---:|---:|---:|---:|
+| [4](evidence/checkpoint-4/latency4.txt) | 61 | 165.24 / 183.95 | 287541, 290118 | 413420, 416360 |
+| [5](evidence/checkpoint-4/latency5.txt) | 62 | 170.59 / 182.17 | 292390, 292671 | 424596, 425284 |
+
+Source is the game's SurfaceView in `dumpsys SurfaceFlinger --latency`. Skip the refresh period, use positive consecutive deltas of the second timestamp column in milliseconds, take the median and sorted index floor(0.95 × (n − 1)). These short software-rendered samples during the Cinder test run at about six frames per second. Encounter phases and host load varied. The slow frame made a [reproducible input defect](gameplay-improvements.md#checkpoint-4--revive-input) visible. The fix changes input dispatch only. No frame-rate gain, memory trend or phone compatibility can be inferred.
+
+The emulator exposed an FMOD output initialization error with audio disabled, so sound remains unverified here. The physical tablet feedback concerned the earlier study APK. No physical measurement of release CPU/GPU time, GC, power, sustained pacing, thermal behavior or touch latency. Keep these as open gates. Do not change graphics settings based on this AVD.
 
 ## Checkpoint 3 addendum
 

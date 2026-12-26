@@ -2,6 +2,12 @@
 
 The register below preserves the Checkpoint 1 prioritization. Checkpoint 2 results supersede the proposals where indicated. Priority reflects severity and likely exposure. P0 blocks reliable play, P1 materially affects satisfaction or validation, P2 improves polish and differentiation, P3 is optional. Effort for one developer is S up to one day, M two to four days, L five or more days, excluding recruitment and review. Risk refers to technical regression potential.
 
+## Checkpoint 4 · revive input
+
+**R2 · P1 · S / low risk.** On a long frame, Unity UI can finish a revive before the game processes the same touch. The restored duel was correct at the instant of revival, but the touch could immediately fire an egg. A zero-shot control on build 4 went from five eggs to four. This also explained the accuracy drop in the earlier damaged-boss run.
+
+Build 5 records the successful return frame for both revive paths. It ignores combat pointer input only for the remainder of that frame. This protects ammo and accuracy without introducing a timed cooldown. A separate finger starting on that exact frame is also ignored. Check rapid multi-touch on phones. The automated input test verifies a fresh tap on the next frame. [Android before and after](evidence/checkpoint-4/README.md) show five eggs retained on revive and four after a deliberate shot. The offline test reward kept 84% boss health, one egg, 400 points and 25% accuracy. The next hardware pass should include backgrounding while an offline reward is pending.
+
 ## Checkpoint 3 · revive continuity
 
 **R1 · P0 · S / medium risk.** A player reported a dragon returning to full health and spinning after revival. That exact visual symptom was not reproduced in the baseline seed. Both revive paths did clear projectiles, restart attack planning, reset phase time, clear statuses and change ammo and cooldowns. A stale result action could reach the restart path. These are confirmed continuity failures.

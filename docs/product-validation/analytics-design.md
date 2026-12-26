@@ -4,6 +4,8 @@
 
 ## Boundaries and consent
 
+Google Play Alpha 1.0 (4) and (5) use `EMBERKEEP_CLOSED_CINDER` without the study define. The player has no study journal, upload, export or dashboard connection. The updated [privacy notice](https://little-havoc-games.web.app/ember-keep/privacy-policy) documents the offline boundary. A lack of events from Play is expected. Preserve the dashboard's insufficient-data state for this population.
+
 Use independently screened adults only. The two offline study APKs show equal allow and decline buttons after the existing opening logo. The Study button on the title screen reopens the decision. Declining stores an off choice without generating a tracking code. Recording starts only on explicit opt-in. Both choices preserve play and rewards. No age value is retained. A first observed session may start late, and no prior activity is reconstructed. No new fields enter the campaign save, wallet or PlayerPrefs.
 
 The research UI and producer hooks require the Android study build. The journal and event mapper also compile in the Editor for isolated tests. No automatic cloud registration, network transport, new SDK, published policy change, tracking permission or production endpoint. No collection of ad identifiers, location, contacts, device model, player account, IP address in events, touch coordinates, message strings, raw exceptions, purchase credentials or recordings. A random token and event times are pseudonymous. Handle all files accordingly.

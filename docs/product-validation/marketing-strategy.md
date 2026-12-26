@@ -1,5 +1,11 @@
 # Organic marketing readiness
 
+**Checkpoint 4 · suitable for closed testing.** Play Console identifies the app as **Ember Keep: Shattered Sky**. Lead with [Marigold in danger](evidence/checkpoint-4/shield5.jpg), a reflected shot and an egg hit. Cut to [Earlier that day](evidence/checkpoint-4/story5.jpg) only after the payoff. Label the opening as guided. Record a second take of a live save in the [scored duel](evidence/checkpoint-4/duel5.jpg) for an honest comparison. The captured seasonal outfits depend on the date. The emulator's slow pacing makes these QA frames unsuitable as finished gameplay video.
+
+**K1 · P2 · S / low risk.** The older practice and Cinder screenshots below still show different controls or HUD. Recapture the seven views from the same approved build on a phone, including the actual current ammo and objective panel. Play estimated a 219 MB initial download, so test whether the first two frames communicate enough value before asking for an install. Ask first-time players what they expect to do after seeing those frames at store size. No listing creatives were changed. Discovery and conversion remain unmeasured.
+
+**K3 · P2 · S / low risk.** Inspection of build 5's packaged MDPI resources confirmed that the adaptive foreground shows the red dragon on a navy background, the monochrome layer shows a shield and the legacy fallback still shows the Unity mark. Actual launcher selection varies. Before public release, align the fallback with the existing dragon and check the round, themed and task-switcher icons on actual devices. Keep the adaptive design stable during the opening comparison.
+
 The [new Android frames](evidence/checkpoint-2/README.md) demonstrate the Cinder rescue. Label it as guided gameplay when showing the frozen fireball. The moving live cue is a separate capture. No promotional video or listing was published.
 
 **K1 — promise an egg cannon and a last-second rescue.** A dragon over a castle could advertise many genres. An egg breaks on a moving jaw and a hen survives its own fireball. That sequence signals the actual game.
@@ -35,4 +41,4 @@ Clips 1, 4 and 6 depend on positioning. Clip 10 is a difficult setup, not a rand
 
 **K2 — capture workflow.** `Editor/StagePreview.cs` offers limited preview states, `FestivalPreview` handles seasons, `CampaignSweep` seeds simulation and `Debug.isDebugBuild` gates the combat skip. None is a complete replay director. If repeated QA footage warrants it, use an editor-only launcher with a nonpersistent profile, mission, stage and seed. Disable mock commerce and reminders. Allow a toggle for ancillary HUD only. Preserve the danger lanes, relevant health and timing cues. Record native 16:9 at stable pacing and normal speed. Projection controls hit detection, so avoid moving a gameplay camera for dramatic effect. Verify no capture UI or cheat path is active in the release player.
 
-No content was published, no ad spend was incurred and no store, hosting or social configuration was changed.
+The ten concepts remain briefs. No promotional material, social posts or paid campaigns were released. The approved closed Alpha submission and privacy notice are recorded in [launch readiness](launch-readiness.md).

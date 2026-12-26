@@ -2,6 +2,8 @@
 
 **Status — prepared, no participants recruited or observed.** Identify where a stranger hesitates, whether a loss teaches a tactic and whether anyone chooses to return without prompting. This study cannot estimate market retention precisely.
 
+**Checkpoint 4 separation.** Play Alpha uses Cinder first for new campaigns and has no private study recording. Keep existing testers out of the fresh opening comparison if they have played either version. Use the [matching private build 5 APKs](evidence/checkpoint-4/README.md#private-study-pair) for a new pilot. The original study APKs predate the input correction. Report the build, exposure and recruitment channel. Never count a Play opt-in as a return.
+
 ## Setup
 
 - Recruit at least **20 independent adult first-time players** outside the development circle. Aim for ten occasional mobile players and ten familiar with action or arcade games. Include varied phone sizes, handedness and older supported hardware. Record broad classes only. Exclude developers, prior testers and anyone who watched a walkthrough from first-exposure results.
