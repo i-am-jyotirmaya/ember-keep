@@ -787,6 +787,23 @@ namespace Emberkeep
             var pad=hud.Pads(scene.Width);
             Vector2 ScreenPoint(float x,float y)=>scene.lens.ViewportToScreenPoint(new Vector3(x,1-y/900,0));
             var input=new Orders();
+            // Reproduce UI dispatch before Update on a slow frame. The result
+            // button is above the deck and would otherwise count as an aimed tap.
+            var activeDuel=game;
+            game=new Siege(FixedTarget,42,new Diamonds(3));
+            game.SetRail(-.05f,1.05f,.18f);
+            Lose(game);
+            page=Page.Result;
+            RequestRevive(false);
+            Check(page==Page.Battle && game.Wallet.Balance==0,"Gem revive did not resume");
+            var reviveTap=ScreenPoint(.59f,580);
+            Pointer(ref input,0,reviveTap,true,false);
+            Check(!input.firing && input.aimPoint==null,"Revive tap also aimed or fired an egg");
+            reviveFrame=Time.frameCount-1;
+            Pointer(ref input,0,reviveTap,true,false);
+            Check(input.firing,"Fresh tap after revive was suppressed");
+            game=activeDuel;
+            input=default;
             var priorTarget=game.Target;
             Pointer(ref input,0,ScreenPoint(pad.left.x/scene.Width,pad.left.y),true,true);
             Pointer(ref input,1,ScreenPoint(.24f,340),true,true);

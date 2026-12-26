@@ -18,6 +18,7 @@ namespace Emberkeep
         AdSession ads;
         bool paying,lateReward;
         Siege payingFor;
+        int reviveFrame=-1;
 
         void RequestRevive(bool watch)
         {
@@ -31,6 +32,7 @@ namespace Emberkeep
             {
                 if(!Current() || !fallen.Revive(rewarded)) return;
                 if(fallen.Mission.watch) { progress.Watch.defeated=false; progress.Save(); }
+                reviveFrame=Time.frameCount;
                 Change(Page.Battle);
             }
 
@@ -412,7 +414,9 @@ namespace Emberkeep
 
         void Pointer(ref Orders order,int id,Vector2 p,bool down,bool held)
         {
-            if(page!=Page.Battle) return;
+            // A short tap can press and release in one frame. If the UI ran
+            // first, its revive click still belongs to the result screen.
+            if(page!=Page.Battle || reviveFrame==Time.frameCount) return;
             var viewport=scene.lens.ScreenToViewportPoint(p);
             var point=new Vector2(viewport.x,900*(1-viewport.y));
             if(game.Practice && practice.Over(p) && (down || id<0 && !mouseDeck)) return;
