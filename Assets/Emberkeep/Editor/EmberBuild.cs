@@ -43,6 +43,12 @@ namespace Emberkeep.Editor
                 throw new BuildFailedException("Use AndroidStudy instead of setting EMBERKEEP_STUDY globally.");
             string output = release ? "Builds/Android/Emberkeep.aab" : "Builds/Android/Emberkeep-Preview.apk";
             string[] args = Environment.GetCommandLineArgs();
+            // The Play track uses the registered app ID and normal privacy flow.
+            // Reuse only the opening from the private study.
+            bool closed=Array.IndexOf(args,"-closedCinder")>=0;
+            if(closed && (!release || study || Resources.Load<TextAsset>("Emberkeep/PlayVerifier") ||
+                JsonUtility.FromJson<AdMode>(File.ReadAllText("Assets/Emberkeep/Resources/Emberkeep/Ads.json")).mode!="LocalTest"))
+                throw new BuildFailedException("Closed Cinder requires the offline release bundle without a purchase verifier.");
             bool control=study && Array.IndexOf(args,"-studyStoryFirst")>=0;
             string suffix=control?".story.study":".study";
             if(study) output=control?"Builds/Android/Emberkeep-StoryStudy.apk":"Builds/Android/Emberkeep-Study.apk";
@@ -70,7 +76,7 @@ namespace Emberkeep.Editor
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)));
 #if UNITY_ANDROID
             // A fresh batch import can build before the delayed profile callback.
-            if(study) AndroidAdPrivacy.DisableDiagnostics();
+            if(study || closed) AndroidAdPrivacy.DisableDiagnostics();
             var level=Symbols.level;
             var format=Symbols.format;
 #endif
@@ -92,7 +98,8 @@ namespace Emberkeep.Editor
                 }
                 var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                     scenes=Scenes, locationPathName=output, target=BuildTarget.Android,
-                    extraScriptingDefines=control?new[]{"EMBERKEEP_STUDY","EMBERKEEP_STORY_FIRST"}:
+                    extraScriptingDefines=closed?new[]{"EMBERKEEP_CLOSED_CINDER"}:
+                        control?new[]{"EMBERKEEP_STUDY","EMBERKEEP_STORY_FIRST"}:
                         study?new[]{"EMBERKEEP_STUDY"}:release?Array.Empty<string>():new[]{"EMBERKEEP_REMINDER_TEST"}
                 });
                 if (report.summary.result!=BuildResult.Succeeded)
