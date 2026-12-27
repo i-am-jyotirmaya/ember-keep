@@ -17,7 +17,7 @@ copyFileSync(policy, new URL("privacy-policy.html", gameDirectory));
 // expose the production URL, after operations has verified the deployment.
 import { readFileSync, writeFileSync } from "node:fs";
 const origin = "https://littlehavocgames.com";
-const state = process.env.SPRINGS_STATE || "Private Playtest";
+const state = process.env.SPRINGS_STATE || "Public Beta";
 if (
   !["Coming Soon", "Private Playtest", "Public Beta", "Available Now"].includes(
     state,
@@ -25,7 +25,9 @@ if (
 )
   throw Error("Unknown SPRINGS_STATE");
 const live = ["Public Beta", "Available Now"].includes(state);
-const game = "https://springs.littlehavocgames.com/";
+const game = "https://squeak.littlehavocgames.com/";
+const playAttrs = `href="${game}" target="_blank" rel="noopener noreferrer" aria-label="Play Squeak Springs (opens in a new tab)"`;
+const playButton = `<a class="cta" ${playAttrs}>Play now <b aria-hidden="true">↗</b></a>`;
 const pages = [
   [
     "",
@@ -147,12 +149,28 @@ for (const [path, heading, desc] of pages) {
   }
   body = body
     .replaceAll("{{STATE}}", state)
+    .replace(
+      "{{SPRINGS_LINK}}",
+      live
+        ? playAttrs
+        : 'href="/games/squeak-springs" aria-label="Explore Squeak Springs"',
+    )
+    .replace(
+      "{{SPRINGS_TITLE}}",
+      live ? "Play Squeak Springs" : "Squeak Springs",
+    )
+    .replace(
+      "{{SPRINGS_ACTIONS}}",
+      live
+        ? `<div class="play-actions">${playButton}<a href="/games/squeak-springs">Game details →</a></div>`
+        : '<a class="cta" href="/games/squeak-springs">Explore the springs <b>→</b></a>',
+    )
     .replace("{{BATHS}}", baths)
     .replace("{{DUCKS}}", ducks)
     .replace(
       "{{PLAY}}",
       live
-        ? `<a class="cta" href="${game}">Play Now →</a><img class="qr" src="/assets/springs/play.svg" alt="Scan to play Squeak Springs">`
+        ? `<div class="play-actions">${playButton}<a class="qr" ${playAttrs}><img width="111" height="111" src="/assets/springs/play.svg" alt="Scan to play Squeak Springs"></a></div>`
         : '<a class="cta" href="#how">Watch gameplay ↓</a>',
     );
   write(

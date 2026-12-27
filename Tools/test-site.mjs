@@ -13,7 +13,23 @@ for (const state of [
   });
   const live = ["Public Beta", "Available Now"].includes(state);
   const springs = read("games/squeak-springs.html");
-  assert.equal(springs.includes("https://springs.littlehavocgames.com/"), live);
+  const game = "https://squeak.littlehavocgames.com/";
+  for (const html of [read("index.html"), springs]) {
+    const links = [...html.matchAll(/<a [^>]+>/g)]
+      .map(([a]) => a)
+      .filter((a) => a.includes(`href="${game}"`));
+    assert.equal(links.length, live ? 2 : 0);
+    for (const link of links) {
+      assert.match(link, /target="_blank"/);
+      assert.match(link, /rel="noopener noreferrer"/);
+      assert.match(link, /opens in a new tab/);
+    }
+    assert.doesNotMatch(
+      html,
+      /https?:\/\/(?:[\d.]+\/|springs\.littlehavocgames\.com)/,
+    );
+  }
+  assert.match(read("index.html"), /href="\/games\/squeak-springs"/);
   assert.equal(existsSync("hosting-dist/assets/springs/play.svg"), live);
   assert.equal(
     read("ember-keep/privacy-policy.html"),
@@ -33,3 +49,4 @@ for (const state of [
   }
   console.log("PASS", state);
 }
+execFileSync(process.execPath, ["Tools/prepare-hosting.mjs"]);

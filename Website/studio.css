@@ -472,10 +472,26 @@ figcaption strong {
 .reading a {
   max-width: 100%;
 }
-.qr {
-  width: 150px;
-  border-radius: 12px;
-  margin-top: 2rem;
+.play-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.3rem;
+  align-items: center;
+  margin-top: 1.6rem;
+}
+.play-actions .cta {
+  margin: 0;
+}
+.play-actions a:not(.cta) {
+  font-family: Havoc, sans-serif;
+}
+.qr img {
+  border-radius: 10px;
+}
+@media (max-width: 600px) {
+  .qr {
+    display: none;
+  }
 }
 @media (max-width: 820px) {
   .clash {
