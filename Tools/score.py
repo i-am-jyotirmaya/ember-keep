@@ -144,19 +144,19 @@ for name,keys,spacing in [('Start',[62,69,74],.095),
 # Egg impact. A short shell crack, viscous slap and a spray of pitched drops.
 def splat():
     dice = np.random.default_rng(712)
-    t = np.arange(round(.43*sr))/sr
+    t = np.arange(round(.36*sr))/sr
     hiss = dice.normal(size=len(t))
     def smooth(width):
         window = np.hanning(width)
         return np.convolve(hiss, window, 'same') / np.sqrt(np.sum(window**2))
-    y = .6*np.sin(tau*(93*t+2.3*(1-np.exp(-77*t))))*np.exp(-28*t)
-    y += .28*(smooth(6)-smooth(27))*np.exp(-84*t)
-    y += .31*smooth(42)*np.exp(-20*t)*(1+.35*np.sin(tau*52*t))
-    for delay in np.sort(dice.uniform(.013,.205,24)):
+    # A rounded, falling plop with a few soft bubbles in the tail.
+    y = .43*np.sin(tau*(104*t+1.7*(1-np.exp(-37*t))))*np.exp(-27*t)
+    y += .18*smooth(64)*np.exp(-22*t)*(1+.26*np.sin(tau*38*t))
+    for delay in np.sort(dice.uniform(.025,.145,9)):
         u = np.maximum(t-delay,0)
-        hz = dice.uniform(330,1270)
-        y += .18*np.sin(tau*hz*u*(1-7*u))*np.exp(-82*u)*(1-np.exp(-833*u))
-    return y*(1-np.exp(-1220*t))*np.minimum(1,(.43-t)*42)
+        hz = dice.uniform(210,550)
+        y += .09*np.sin(tau*hz*u*(1-5*u))*np.exp(-46*u)*(1-np.exp(-165*u))
+    return y*np.minimum(1,t/.012)*np.clip((.36-t)/.045,0,1)
 
 save('Splat',splat())
 

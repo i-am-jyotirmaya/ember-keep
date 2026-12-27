@@ -44,6 +44,15 @@ namespace Emberkeep
             radius=Max(0,travel);
         }
 
+        public void Cross(float lane,bool reverse,float dt)
+        {
+            Place(lane,0);
+            clock+=dt;
+            Walk=1;
+            Stride=Repeat(Stride+dt*17,2*PI);
+            Yaw=reverse?170:10;
+        }
+
         public void Spawn(Element kind)
         {
             element=kind;

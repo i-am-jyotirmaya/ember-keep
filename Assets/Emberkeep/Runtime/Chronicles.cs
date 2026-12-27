@@ -35,6 +35,12 @@ namespace Emberkeep
         }
 
         internal static readonly Leaf[][] Books=Build();
+        internal static readonly Leaf[] Opening={
+            new Leaf("The Evening Bell","Every evening, Pip rang five notes to guide Emberkeep’s dragons home. Marigold, his hen, always sang a sixth.",0,"Bell",0,2,Cue.Bell),
+            new Leaf("Linn’s promise","Before sailing east, Pip’s grandmother Linn gave him the bell key. “Leave a little room at the end. I’ll hear you.”",0,"Chronicle1",1),
+            new Leaf("The stolen song","An eclipse twisted the bell’s notes into chains. One caught Pip’s friend Cinder and dragged him toward the tower.",0,"Bell",1,2,Cue.Warn),
+            new Leaf("An egg that rang","Marigold’s golden egg rang with Cinder’s note and cracked a link. Pip loaded the cannon. “Hold still, old friend.”",0,"Bell",2,2)
+        };
         internal static int Start(int region,int chapter)
             => System.Array.FindIndex(Books[region],leaf=>leaf.chapter==chapter);
         internal static int End(int region,int chapter)

@@ -22,6 +22,8 @@ namespace Emberkeep
     // longer deck, so their projected destination follows the camera.
     internal struct Shot
     {
+        internal const float EggArc=4*126;
+        internal const float ReturnDuration=.448f;
         public Spell spell;
         public Element element;
         public Vector2 start, position, destination;
@@ -29,7 +31,10 @@ namespace Emberkeep
         public Raider caster;
         public Technique technique;
         public float spread;
-        public bool rebound,vent;
+        public bool rebound,vent,echo;
+        // Capture the cosmetic at launch. Changing outfits in a pause must
+        // not recolor an egg already in the air.
+        public int outfit,reflection;
         public bool GroundHazard => technique is Technique.GroundWave or Technique.StaticField;
         public float Radius => technique switch {
             Technique.Inferno=>144,Technique.Arc or Technique.StaticField=>115,Technique.GroundWave=>52,_=>78
@@ -40,7 +45,7 @@ namespace Emberkeep
             {
                 // Projected arc only. The destination is in the dragon's
                 // plane, while every earlier point is in front of it.
-                return Vector2.Lerp(start,destination,p)+Vector2.down*(4*p*(1-p)*duration*126);
+                return Vector2.Lerp(start,destination,p)+Vector2.down*(EggArc*p*(1-p)*duration);
             }
             if(spell==Spell.Riposte)
                 return Vector2.Lerp(start,boss,p)+new Vector2(0,-92*Sin(PI*p));
@@ -112,6 +117,10 @@ namespace Emberkeep
         public int Returns { get; private set; }
         int returnsAtStart;
         internal int RoundReturns => Returns-returnsAtStart;
+        internal int RoundHits => roundHits;
+        internal int RoundShots => roundFired;
+        internal int RoundScore => Score-scoreAtStart;
+        int scoreAtStart;
         internal string DefeatTip { get; private set; }
 #if EMBERKEEP_STUDY || UNITY_EDITOR
         internal Element? FatalElement { get; private set; }
@@ -135,6 +144,11 @@ namespace Emberkeep
         public float Elapsed { get; private set; }
         public float PhaseTime { get; private set; }
         public float Guard { get; private set; }
+        internal float GuardDuration => extended?.55f:.37f;
+        // Time since raising or lowering, including the longer guard upgrade.
+        internal float GuardPoseAge => Guard>0?GuardDuration-Guard:CooldownMax-Cooldown-GuardDuration;
+        internal int GuardOutfit { get; private set; }
+        internal WardPose Ward;
         public float Cooldown { get; private set; }
         public const int Capacity=12;
         public int Eggs { get; private set; }
@@ -146,8 +160,9 @@ namespace Emberkeep
         float blockedTime;
         public float Reload => Clamp01(nextShot/(fast?.48f:.68f));
         public bool CanAim => Phase==Phase.Fight && settle<=0 && planted<=0 && !PlayerStatus.Stunned;
-        public bool Ready => CanAim && Eggs>0 && nextShot<=0 && PlayerStatus.AttackRate>0;
+        public bool Ready => CanAim && BellEcho<=0 && Eggs>0 && nextShot<=0 && PlayerStatus.AttackRate>0;
         public bool Aimed { get; private set; }
+        internal int Outfit;
         public Vector2 Aim { get; private set; }=Vector2.down;
         public readonly Chicken[] Flock={new(0),new(1),new(2),new(3)};
         float kickTime;
@@ -168,7 +183,7 @@ namespace Emberkeep
         public float Shake { get; private set; }
         public float Immunity { get; private set; }
         internal const float ReflectSeconds=6f, QuickSeconds=4.5f, SwiftSeconds=3.5f;
-        public float CooldownMax => Max(3f,Min(swift?SwiftSeconds:quickGuard?QuickSeconds:ReflectSeconds,
+        public float CooldownMax => Escorting?2.5f:Max(3f,Min(swift?SwiftSeconds:quickGuard?QuickSeconds:ReflectSeconds,
             ReflectSeconds-.9f*Rank(Gear.Shield))-.35f*Perk(Boon.Clockwork));
         internal bool Practice { get; set; }
         public string Notice { get; private set; }
@@ -181,8 +196,9 @@ namespace Emberkeep
         public Action<Species?> HurtVoice;
         public Action<bool> HenVoice;
         public Action<Shot> Discharge;
+        public Action<Shot> ReturnFlight;
         readonly Func<Siege,Raider,Vector2,HitPart> resolveEgg;
-        public Action<Siege,Raider,Vector2,Spell,Element,HitPart> Impact;
+        public Action<Siege,Raider,Shot,HitPart> Impact;
         public Vector2 Muzzle, Pivot;
         public float Width=1600, Size=1;
         float velocity, nextShot, left, right, settle, planted;
@@ -217,8 +233,8 @@ namespace Emberkeep
             Rules(round);
             var encounter=Mission.fight;
             Dragons=new Raider[encounter.Pair?2:1];
-            Dragons[0]=new Raider(encounter.first,0,encounter.health,encounter.Pair,flightRandom);
-            if(encounter.Pair) Dragons[1]=new Raider(encounter.second,1,encounter.other,true,flightRandom);
+            Dragons[0]=new Raider(encounter.first,0,encounter.health,encounter.Pair,flightRandom,Mission);
+            if(encounter.Pair) Dragons[1]=new Raider(encounter.second,1,encounter.other,true,flightRandom,Mission);
             Aim=Vector2.down;
             Aimed=false;
             Eggs=StartingEggs;
@@ -228,7 +244,9 @@ namespace Emberkeep
             special.Clear();
             PlayerStatus.Clear();
             foreach(var bird in Flock) bird.Spawn(Elements.Hen(round,spawnIndex++));
+            BeginChallenge();
             roundFired=roundHits=0;
+            scoreAtStart=Score;
             returnsAtStart=Returns;
             DefeatTip=null;
             Player=.5f;
@@ -328,8 +346,8 @@ namespace Emberkeep
                 if(Phase==Phase.Falling) { Shots.Clear(); return; }
             }
 
-            // A movement request always wins over a simultaneous click.
-            // Discard the click, including during braking. Never queue it.
+            // Held aim is resolved before substepping. A stray tap while
+            // already steering still must not fire a delayed shot.
             bool launch=input.firing && Ready && Aimed && !input.Moving;
             // Explain the rejected edge at the basket. Never enqueue it or
             // overwrite a hazard warning. A cancelled drag has no firing edge.
@@ -371,7 +389,7 @@ namespace Emberkeep
                 Aimed=false;
                 Aim=Vector2.down;
             }
-            UpdateFlock(dt);
+            if(!Escorting) UpdateFlock(dt);
             if(input.pickup && !launch && planted<=0 && !PlayerStatus.Stunned) PickUp();
 
             if(Phase==Phase.Arrival)
@@ -382,21 +400,23 @@ namespace Emberkeep
                 PhaseTime=0;
             }
             Elapsed+=dt;
+            ChallengeStep(dt);
+            if(Phase!=Phase.Fight) return;
             if(Expedition || StoryBoss) Hazards(dt);
             nextShot-=dt*PlayerStatus.AttackRate;
             foreach(var d in Dragons) d.Tick(this,dt);
 
             if(input.guard && Cooldown<=0 && !PlayerStatus.Stunned)
             {
-                Guard=extended?.55f:.37f;
+                Guard=GuardDuration;
+                GuardOutfit=Outfit;
                 Cooldown=CooldownMax;
                 Signal?.Invoke(Cue.Guard,new Vector2(ScreenPlayer,745));
             }
 
             if(launch)
             {
-                Shots.Add(new Shot { spell=Spell.Egg,element=Loaded,start=Muzzle,position=Muzzle,
-                    destination=Target,duration=FlightTime(Target) });
+                Shots.Add(AimedEgg());
                 if(special.Count>0) special.Dequeue();
                 Eggs--;
                 FullBasketTime=0;
@@ -422,6 +442,7 @@ namespace Emberkeep
                     Species.Cinder=>1.02f, Species.Glacia=>.94f, Species.Vesper=>.81f,
                     Species.Bramble=>1.1f, _=>.87f }
             };
+            duration+=.28f*Mission.Grace;
             if(Dragons.Length==2) duration+=.075f;
             // Simulation can advance several ticks between rendered frames.
             // Sample the moving muzzle on the exact tick that releases the shot.
@@ -431,7 +452,12 @@ namespace Emberkeep
                 start=enemy.Mouth,position=enemy.Mouth,target=Player,duration=duration,
                 spread=(Player>.5f?-1:1)*(enemy.Attack==Technique.Hail?.062f:.128f) };
             if(StoryBoss && enemy.Attack!=Technique.Basic) BossCast(shot);
-            else Shots.Add(shot);
+            else
+            {
+                Shots.Add(shot);
+                if(Mission.region>0 && !Mission.boss && enemy.Attack!=Technique.Basic)
+                    FollowUp(shot);
+            }
             Signal?.Invoke(Cue.Flame,enemy.Mouth);
         }
 
@@ -439,7 +465,8 @@ namespace Emberkeep
         {
             for(int side=-1;side<=1;side+=2)
             {
-                float reach=StoryBoss && Mission.region==3?.36f*(right-left):.245f;
+                float reach=StoryBoss && Mission.region==3?.36f*(right-left):
+                    Mission.trial==Trial.Roots && !Mission.watch?.19f:.245f;
                 float end=Clamp(rock.target+side*reach,left,right);
                 if(Abs(end-rock.target)<.04f) continue;
                 Shots.Add(new Shot { spell=Spell.Fire,caster=rock.caster,element=Element.Earth,
@@ -455,6 +482,7 @@ namespace Emberkeep
             left=min;
             right=max;
             ResolveContact();
+            if(Escorting) return;
             float radius=Min(.5f-left,right-.5f);
             float span=Min(radius*.86f,.433f);
             float roam=Min(span*.14f,72*Size/Width);
@@ -479,6 +507,12 @@ namespace Emberkeep
             }
         }
 
+        internal void CancelAim()
+        {
+            Aimed=false;
+            Aim=Vector2.down;
+        }
+
         public void AimAt(Orders input)
         {
             if(!CanAim || input.Moving) return;
@@ -494,10 +528,15 @@ namespace Emberkeep
             var v=Target-Pivot;
             v.x*=Width;
             // Elevate the barrel along the tangent of the initial arc.
-            v.y-=4*126*FlightTime(Target);
+            v.y-=Shot.EggArc*FlightTime(Target);
             float angle=Clamp(Atan2(v.x,-v.y),-1.36f,1.36f);
             Aim=new Vector2(Sin(angle),-Cos(angle));
         }
+
+        internal Shot AimedEgg() => new Shot {
+            spell=Spell.Egg,element=Loaded,outfit=Outfit,start=Muzzle,position=Muzzle,
+            destination=Target,duration=FlightTime(Target)
+        };
 
         public float FlightTime(Vector2 point)
         {
@@ -511,6 +550,7 @@ namespace Emberkeep
         {
             get
             {
+                if(Escorting) return null;
                 float nearest=PickupRange;
                 Chicken found=null;
                 foreach(var bird in Flock)
@@ -564,6 +604,11 @@ namespace Emberkeep
                     for(int i=0;i<gain;i++) special.Enqueue(bird.element);
                 if(EggsFull) FullBasketTime=FullBasketSeconds;
                 Tell("+"+gain+" "+(bird.element==Element.Plain?(gain==1?"EGG":"EGGS"):Elements.Name(bird.element)));
+                if(Mission.trial==Trial.Rally && Cooldown>0)
+                {
+                    Cooldown=0;
+                    Tell("SHIELD READY");
+                }
             }
             else
             {
@@ -606,15 +651,26 @@ namespace Emberkeep
                     {
                         var part=HitPart.Miss;
                         Raider victim=null;
-                        foreach(var d in Dragons)
+                        if(!Bells) foreach(var d in Dragons)
                         {
                             if(!d.Alive) continue;
                             part=resolveEgg(this,d,p.destination);
                             if(part!=HitPart.Miss) { victim=d; break; }
                         }
-                        Impact?.Invoke(this,victim,p.destination,Spell.Egg,p.element,part);
+                        Discharge?.Invoke(p);
                         if(Practice && victim==null) Eggs=Min(Capacity,Eggs+1);
-                        if(victim!=null && !Hidden(victim))
+                        bool hit=Bells?RingBell(p.destination):victim!=null && !Hidden(victim);
+                        if(hit && !Bells && Shielded(victim) && p.element==Element.Plain)
+                        {
+                            hit=false;
+                            Tell("SHIELD BLOCKED");
+                            Signal?.Invoke(Cue.Guard,p.destination);
+                        }
+                        // Only a successful hit can leave a mark on a dragon.
+                        // Carry the fired shell, including its original outfit.
+                        Impact?.Invoke(this,victim,p,hit?part:HitPart.Miss);
+                        CheckStreak(hit);
+                        if(hit)
                         {
                             ShotsHit++;
                             if(!Practice) profile?.CountTask(TaskKind.Eggs,taskDay);
@@ -624,6 +680,10 @@ namespace Emberkeep
                                 Signal?.Invoke(Cue.Diamond,p.destination);
                             }
                             roundHits++;
+                        }
+                        if(hit && !Bells)
+                        {
+                            ChallengeHit(victim,p.element);
                             victim.Flinch=1;
                             victim.Status.Apply(p.element);
                             Inflict?.Invoke(p.element,true);
@@ -638,6 +698,7 @@ namespace Emberkeep
                 }
                 else if(p.spell==Spell.Riposte)
                 {
+                    ReturnFlight?.Invoke(p);
                     if(spent)
                     {
                         var victim=p.caster??Lead;
@@ -650,12 +711,15 @@ namespace Emberkeep
                 else if(Guard>0 && (p.progress>=ReflectAt || p.GroundHazard) && InGuardLane(p))
                 {
                     bool rescue=ThreatenedHen(p)!=null;
-                    p=new Shot { spell=Spell.Riposte,caster=p.caster,element=p.element,start=p.position,position=p.position,duration=.448f };
+                    Returns++;
+                    p=new Shot { spell=Spell.Riposte,caster=p.caster,element=p.element,start=p.position,
+                        position=p.position,duration=Shot.ReturnDuration,outfit=GuardOutfit,reflection=Returns };
+                    ReturnFlight?.Invoke(p);
                     spent=false;
                     Score+=350;
-                    Returns++;
                     if(!Practice) profile?.CountTask(TaskKind.Reflect,taskDay);
                     Tell(rescue?"HEN SAVED!":"REFLECT!");
+                    ChallengeReturn(p.caster??Lead);
                     CounterEffects();
                     Signal?.Invoke(Cue.Return,p.position);
                 }
@@ -665,21 +729,22 @@ namespace Emberkeep
                     if(spent && p.technique!=Technique.StaticField)
                     {
                         Discharge?.Invoke(p);
-                        Impact?.Invoke(this,p.caster,p.position,Spell.Fire,p.element,HitPart.Miss);
-                        if(p.technique==Technique.Fault) Quake(p);
+                        Impact?.Invoke(this,p.caster,p,HitPart.Miss);
+                        if(p.technique==Technique.Fault && !p.echo) Quake(p);
                     }
                     foreach(var bird in Flock)
                         if(Threatens(p,bird))
                         {
                             bird.roasted=10;
                             LostHens++;
+                            if(Escorting) Tell("HEN LOST");
                             if(NestLost) { protection=0; Wound(Health,p.position); Shots.Clear(); return; }
                             HensLeft--;
                         }
                     bool inRange=Abs(Player-lane)*Width<Min(p.Radius*Size,(right-left)*Width*.21f);
                     // A missed fork leaves a charged lane. Entering it consumes
                     // the trap, so one volley cannot damage Pip twice.
-                    if(p.technique==Technique.Arc && !inRange)
+                    if(p.technique==Technique.Arc && !p.echo && !inRange)
                         Shots.Add(new Shot{spell=Spell.Fire,element=Element.Shock,caster=p.caster,
                             target=lane,position=p.position,technique=Technique.StaticField,duration=1.65f});
                     if(inRange && Immunity<=0)
@@ -749,6 +814,8 @@ namespace Emberkeep
             };
         }
 
+        internal Action Damaged;
+
         void Wound(float amount,Vector2 pos,Shot? source=null)
         {
             if(protection>0 && amount>0)
@@ -757,7 +824,9 @@ namespace Emberkeep
                 amount-=.5f;
                 Tell("ARMOR");
             }
+            if(amount<=0) return;
             Health=Max(0,Health-amount);
+            if(!NestLost) Damaged?.Invoke();
             if(Health>0) return;
 #if EMBERKEEP_STUDY || UNITY_EDITOR
             FatalElement=source?.element;
@@ -781,6 +850,7 @@ namespace Emberkeep
 
         void Hit(Raider d,Vector2 pos,int amount,bool skipTrial=false)
         {
+            if(!skipTrial && (Escorting || Bells || Shielded(d))) return;
             d.Flash=amount>2?.93f:.48f;
             if(!skipTrial && Needed>0 && Enemy==d.Health && amount>=d.Health)
             {

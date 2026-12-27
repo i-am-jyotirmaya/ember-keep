@@ -113,15 +113,17 @@ namespace Emberkeep
             }
         }
 
-        void StarGoals(int chapter)
+        void StarGoals(int chapter,bool escort=false)
         {
-            int stars=progress.Stars(chapter);
-            var earned=progress.Goals(chapter);
+            var earned=escort?progress.EscortGoals(Region):progress.Goals(chapter);
+            int stars=escort?progress.EscortStars(Region):progress.Stars(chapter);
             bool legacy=stars==2 && earned==StarGoal.Win;
             string heading=stars==0?"1 STAR PER GOAL":$"{stars} OF 3 STARS";
             if(legacy) heading+="\n<size=75%>Replay to confirm</size>";
             else if(stars is 1 or 2) heading+="\n<size=75%>Stars carry over</size>";
-            LayoutInfo(stars>0,(KeeperIcon.Star,heading),
+            if(escort) LayoutInfo(stars>0,(KeeperIcon.Star,heading),(KeeperIcon.Trophy,"Save 2 hens"),
+                (KeeperIcon.Hen,"Save all 3"),(KeeperIcon.Target,"Interrupt 2 casts"));
+            else LayoutInfo(stars>0,(KeeperIcon.Star,heading),
                  (KeeperIcon.Trophy,"Win"),
                  (KeeperIcon.Target,$"{SkyProgress.StarAccuracy}%+ accuracy"),
                  (KeeperIcon.Heart,$"Finish with {SkyProgress.StarHearts}+ hearts, no revives"));

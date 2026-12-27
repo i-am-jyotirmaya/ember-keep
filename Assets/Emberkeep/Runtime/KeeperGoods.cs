@@ -142,8 +142,8 @@ namespace Emberkeep
         {
             if(!Paid.pass || data.passBooks>=Books) return;
             int earned=Books-data.passBooks;
-            data.gold+=100*earned;
-            data.ore+=3*earned;
+            data.gold=AddSupplies(data.gold,100*earned);
+            data.ore=AddSupplies(data.ore,3*earned);
             Wallet.Credit(3L*earned);
             data.passBooks=Books;
             Save();

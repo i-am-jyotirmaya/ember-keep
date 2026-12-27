@@ -87,6 +87,15 @@ namespace Emberkeep.Editor
             var manifest=Path.Combine(path,"../launcher/src/main/AndroidManifest.xml");
             var doc=XDocument.Load(manifest);
             Protect(doc.Root);
+            const string touchscreen="android.hardware.touchscreen";
+            var touch=doc.Root.Elements("uses-feature")
+                .FirstOrDefault(e=>(string)e.Attribute(Android+"name")==touchscreen);
+            if(touch==null)
+            {
+                touch=new XElement("uses-feature",new XAttribute(Android+"name",touchscreen));
+                doc.Root.Add(touch);
+            }
+            touch.SetAttributeValue(Android+"required","true");
             var settings=ReadSettings();
             // No network access for offline samples. Preserve separate device
             // integration tests and builds configured for purchase verification.

@@ -10,7 +10,7 @@ namespace Emberkeep
         string lastLoot;
         bool singleDuel;
 
-        void OpenAtlas(int index=-1,bool won=false,bool night=false,bool library=false,int selectedStage=-1)
+        void OpenAtlas(int index=-1,bool won=false,bool night=false,bool library=false,int selectedStage=-1,bool escort=false,SkyAtlas.Tab? destination=null)
         {
             if(game!=null && game.Mission.watch && game.Phase==Phase.Defeat) progress.EndWatch();
             int hitRate=won && game!=null?game.RoundAccuracy:-1;
@@ -19,13 +19,60 @@ namespace Emberkeep
             singleDuel=campaign=false;
             fx.Reset();
             Change(Page.Atlas);
-            atlas.Open(index,won || selectedStage>0?lastLoot:"",won,night,library,selectedStage,hitRate);
+            atlas.Open(index,won || selectedStage>0?lastLoot:"",won,night,library,selectedStage,hitRate,escort,destination);
+        }
+
+        BattleReport report;
+        Siege pendingRound;
+        bool pendingCampaign;
+        int pendingStart;
+
+        void FinishReport(bool replay)
+        {
+            if(page!=Page.Report || replay && !game.StarStage) return;
+            audioBed.Play(Cue.Click);
+            if(replay)
+            {
+                // Replay as a standalone duel. Keep the original score, health,
+                // forge choice and checkpoint untouched across repeated tries.
+                if(!singleDuel && !game.Expedition)
+                {
+                    pendingRound=game;
+                    pendingCampaign=campaign;
+                    pendingStart=startLevel;
+                }
+                consumedPointerFrame=Time.frameCount;
+                LaunchMission(game.Mission);
+                return;
+            }
+            if(pendingRound!=null)
+            {
+                game=pendingRound;
+                pendingRound=null;
+                campaign=pendingCampaign;
+                singleDuel=false;
+                startLevel=pendingStart;
+                book.Anchor(game);
+                fx.Reset();
+            }
+            if(game.Expedition || singleDuel) StageWon(game.Mission);
+            else if(campaign && game.Phase==Phase.Victory)
+            {
+                if(save.CanResume) save.Clear();
+                Chapter(8,()=>Change(Page.Result));
+            }
+            else Change(game.Phase==Phase.Forge?Page.Upgrade:Page.Result);
         }
 
         void StageWon(Mission mission)
         {
             if(mission.watch) { OpenAtlas(progress.Next,true,true); return; }
             int index=mission.number-1;
+            if(mission.trial==Trial.Escort)
+            {
+                OpenAtlas(SkyRoute.BeforeEscort(mission.region),won:true,escort:true);
+                return;
+            }
             if(mission.stage+1<SkyRoute.Stages(index))
                 OpenAtlas(index,selectedStage:mission.stage+1);
             else if(mission.boss && mission.region==0)
@@ -40,22 +87,37 @@ namespace Emberkeep
             else OpenAtlas(index,true);
         }
 
-        void ReadBook(int region,bool continuous,bool library,int chapter)
+        void ReadBook(int region,bool continuous,int chapter)
         {
-            int selection=atlas.Selected;
-            lastLoot="";
             Change(Page.Story);
             int first=chapter<=0?0:Chronicles.Start(region,chapter);
             int last=chapter<0?Chronicles.Last(region):Chronicles.End(region,chapter);
-            int selectionStage=atlas.SelectedStage;
-            story.Open(region,first,last,()=>OpenAtlas(selection,library:library,selectedStage:selectionStage),true,continuous);
+            story.Open(region,first,last,()=>
+            {
+                Change(Page.Atlas);
+                atlas.ReturnToSelection();
+            },true,continuous);
         }
 
         // A chapter selected from the map is a single duel. The original sequential
         // campaign retains its independent forge choices and resumable checkpoint.
         void SelectStage(int index,int stage)
         {
-            if(index==-2) { ResumeCampaign(); return; }
+            if(index==-3)
+            {
+                if(stage>=0 && stage<SkyRoute.Islands.Length && progress.CanEscort(stage))
+                    LaunchMission(SkyRoute.FlockEscort(stage));
+                return;
+            }
+            if(index==-2)
+            {
+                // Book I saved the next fight before offering the crossing.
+                // Rejoin its story with the original score, hearts and upgrades.
+                bool afterEscort=atlas.EscortSelected;
+                ResumeCampaign();
+                if(afterEscort && page==Page.Battle) Chapter(game.Round,()=>Change(Page.Battle));
+                return;
+            }
             if(index==-1)
             {
                 var run=progress.Watch;
@@ -71,7 +133,8 @@ namespace Emberkeep
             if(stage==0 && index>=progress.Cleared && first>=0 && end>=first)
             {
                 Change(Page.Story);
-                story.Open(mission.region,first,end,()=>LaunchMission(mission));
+                if(index==0) story.OpenIntro(()=>LaunchMission(mission),false);
+                else story.Open(mission.region,first,end,()=>LaunchMission(mission));
             }
             else LaunchMission(mission);
         }

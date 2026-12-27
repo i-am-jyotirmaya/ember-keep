@@ -240,7 +240,7 @@ namespace Emberkeep
                 Enter(g,campaign,replay);
             if(screen!=page)
             {
-                if(page is Page.Title or Page.Atlas) Leave(dead?"loss":"home");
+                if(page is Page.Title or Page.Home or Page.Atlas) Leave(dead?"loss":"home");
                 screen=page;
                 Emit("screen",page.ToString().ToLowerInvariant());
                 lastPage=-1;

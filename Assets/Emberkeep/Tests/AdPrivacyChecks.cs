@@ -29,6 +29,21 @@ namespace Emberkeep
             foreach(string bad in new[]{"", "{}", "{", "{\"age\":3,\"revision\":1,\"savedUtc\":1900000000}"})
                 Check(PrivacyChoice.Read(bad,1,now)==null,"Invalid consent accepted");
 
+            var unfinished=PrivacyChoice.Create(Audience.Unset,false,true,1,now);
+            Check(PrivacyChoice.Read(JsonUtility.ToJson(unfinished),1,now)==null,"Unfinished age selection restored");
+            const long tomorrow=now+86400;
+            foreach(var age in new[]{Audience.Under18,Audience.Unknown,Audience.Adult})
+            {
+                // Prefer not to say and Decline Both are completed choices.
+                var completed=PrivacyChoice.Create(age,false,true,1,now);
+                var restored=PrivacyChoice.Read(JsonUtility.ToJson(completed),1,tomorrow);
+                Check(restored?.age==age && !restored.consent && restored.doNotSell && restored.savedUtc==now,
+                    $"Returning {age} choice lost or renewed");
+                var access=AdPrivacy.Decide(restored,cfg,tomorrow,true,false,false);
+                Check(access==(age==Audience.Adult?AdAccess.Contextual:AdAccess.Off),
+                    $"Returning {age} eligibility changed");
+            }
+
             var adult=PrivacyChoice.Create(Audience.Adult,true,false,1,now);
             string save=JsonUtility.ToJson(adult);
             Check(PrivacyChoice.Read(save,1,now).consent && PrivacyChoice.Read(save,2,now)==null &&

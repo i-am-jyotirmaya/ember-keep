@@ -5,7 +5,7 @@ using static Emberkeep.Inlay;
 
 namespace Emberkeep
 {
-    internal sealed class Fireworks
+    internal sealed partial class Fireworks
     {
         struct Dust
         {
@@ -40,22 +40,23 @@ namespace Emberkeep
                 if(kind!=Element.Fire) casts[i]=Resources.Load<Texture>("Emberkeep/"+kind+" cast");
             }
         }
-        public void Reset() { cloud.Clear(); impacts.Clear(); strikes.Clear(); landings.Clear(); gemAge=1; }
+        public void Reset() { cloud.Clear(); exhaust.Clear(); wakes.Clear(); impacts.Clear(); strikes.Clear(); landings.Clear(); activeReturns=0; gemAge=1; }
 
-        public void Impact(Siege game,Raider dragon,Vector2 point,Spell spell,Element kind,HitPart part)
+        public void Impact(Siege game,Raider dragon,Shot shot,HitPart part)
         {
             if(part!=HitPart.Miss)
             {
-                impacts.Break(game,dragon,point,kind,part);
+                impacts.Break(game,dragon,shot,part);
                 return;
             }
-            bool hot=spell==Spell.Fire;
+            bool hot=shot.spell==Spell.Fire;
+            var kind=shot.element;
             if(hot && kind is Element.Fire or Element.Ice or Element.Earth) return;
             for(int i=0;i<(hot?19:5);i++)
             {
                 float speed=50+Rnd()*215;
                 float a=PI*(hot?Rnd():Rnd()*2);
-                cloud.Add(new Dust{origin=point,speed=new Vector2(Cos(a),-Sin(a))*speed,
+                cloud.Add(new Dust{origin=shot.position,speed=new Vector2(Cos(a),-Sin(a))*speed,
                     life=.23f+.35f*Rnd(),size=3+9*Rnd(),
                     color=i%3==0?White:kind==Element.Plain?Gold:Elements.Color(kind)});
             }
@@ -68,34 +69,35 @@ namespace Emberkeep
                 gemStart=where;
                 gemAge=0;
             }
-            if(cue is Cue.Launch or Cue.Flame)
+            if(cue==Cue.Flame)
             {
                 for(int i=0;i<7;i++)
                     cloud.Add(new Dust{origin=where,smoke=true,size=36+Rnd()*62,life=.35f+.35f*Rnd(),
                         speed=new Vector2(Rnd()*160-80,-42-Rnd()*129),
-                        color=cue==Cue.Launch?0xffdfb8:Elements.Color(kind)});
+                        color=Elements.Color(kind)});
             }
             int n=cue switch {
-                Cue.Clear=>80, Cue.Diamond=>10, Cue.Revive=>36, Cue.Damage=>6, Cue.Reward=>9, Cue.Return=>24,
-                Cue.Flame=>15, Cue.Strike=>4, Cue.Launch=>3, _=>0
+                Cue.Clear=>80, Cue.Diamond=>10, Cue.Revive=>36, Cue.Damage=>6, Cue.Reward=>9,
+                Cue.Flame=>15, Cue.Strike=>4, _=>0
             };
             for(int i=0;i<n;i++)
             {
                 float a=Rnd()*PI*2;
                 float speed=120+Rnd()*(n>10?469:180);
                 float life=.18f+Rnd()*(n>10?.544f:.186f);
-                if(n==3) life*=.56f;
                 int color=cue==Cue.Damage||cue==Cue.Flame?Elements.Color(kind):
-                    cue is Cue.Return or Cue.Diamond or Cue.Revive?Aqua:0xffae12;
+                    cue is Cue.Diamond or Cue.Revive?Aqua:0xffae12;
                 cloud.Add(new Dust { origin=where, life=life,
                     speed=new Vector2(Cos(a),Sin(a))*speed, size=(6+14*Rnd())*(cue==Cue.Flame?.49f:.92f),
                     color=i%3==0?White:color });
             }
         }
 
-        public void Tick(float dt)
+        public void Tick(float dt,Siege game)
         {
             gemAge+=dt;
+            TickPowder(dt,game);
+            TickReturns(dt);
             impacts.Tick(dt);
             for(int i=landings.Count-1;i>=0;i--)
             {
@@ -234,6 +236,110 @@ namespace Emberkeep
             }
         }
 
+        void ChallengeSigns(Siege game,float width)
+        {
+            if(game.Bells)
+            {
+                for(int i=0;i<3;i++)
+                {
+                    var bell=game.BellAt(i);
+                    bool next=i==game.GoldBell,lit=next && game.BellEcho<=0,done=game.BellDone(i);
+                    float x=bell.x*width,y=bell.y,s=game.BellSize*(lit?1:.78f);
+                    int rim=lit?0xffdf63:done?Aqua:0xc1cfe3;
+                    int shade=lit?0xc76714:done?0x197880:0x526384;
+                    ink.Stamp(Texture2D.whiteTexture,x,y*.5f,3,y,rim,.68f);
+                    if(next && !lit)
+                    {
+                        float progress=game.BellEcho/Siege.EchoSeconds;
+                        ink.Mark(ink.ring,x,y,s*(1.45f+progress*.7f),Gold,1-.4f*progress);
+                    }
+                    if(lit)
+                    {
+                        ink.Mark(ink.glow,x,y,s*2.6f,Gold);
+                        ink.Mark(ink.ring,x,y,s*(1.2f+.05f*Sin(game.Time*7)),game.BellFreeze>0?Aqua:White,.9f);
+                    }
+                    ink.Mark(ink.ring,x,y-s*.36f,.2f*s,rim);
+                    ink.Mark(ink.disc,x,y+s*.29f,s*.24f,Ink);
+                    ink.Mark(ink.disc,x,y+s*.29f,s*.17f,rim);
+                    // Domed crown, flared skirt and a bright lip.
+                    ink.Mark(ink.disc,x,y-.074f*s,.59f*s,Ink);
+                    ink.Stamp(Texture2D.whiteTexture,x,y+.065f*s,.59f*s,.32f*s,Ink);
+                    ink.Stamp(ink.disc,x,y+.226f*s,.86f*s,.2f*s,Ink);
+                    ink.Mark(ink.disc,x,y-.074f*s,.53f*s,shade);
+                    ink.Stamp(Texture2D.whiteTexture,x,y+.058f*s,.53f*s,.33f*s,shade);
+                    ink.Mark(ink.disc,x-.038f*s,y-.082f*s,.45f*s,rim);
+                    ink.Stamp(Texture2D.whiteTexture,x-.038f*s,y+.038f*s,.45f*s,.25f*s,rim);
+                    ink.Stamp(ink.disc,x,y+.226f*s,.78f*s,.134f*s,rim);
+                    ink.Mark(ink.spark,x-.12f*s,y-.16f*s,.24f*s,White);
+                    if(done) ink.Mark(ink.spark,x,y,.67f*s,Aqua);
+                }
+            }
+            if(game.Linked)
+            {
+                Vector2 Center(Raider d) => Vector2.Lerp(d.Face,d.Belly,.55f);
+                var a=Center(game.Dragons[0]);
+                var b=Center(game.Dragons[1]);
+                bool locked=game.Shielded(game.Dragons[0]) && game.Shielded(game.Dragons[1]);
+                for(int i=0;i<18;i++)
+                {
+                    float t=(i+Repeat(game.Time*2,1))/18;
+                    if(!locked && t>.33f && t<.67f) continue;
+                    var p=Vector2.Lerp(a,b,t);
+                    ink.Mark(ink.gem,p.x*width,p.y+Sin(PI*t)*38,14,locked?0xc69dff:Aqua);
+                }
+                foreach(var d in game.Dragons)
+                {
+                    var p=Center(d);
+                    float x=p.x*width,y=p.y,s=244*game.Size;
+                    bool shield=game.Shielded(d);
+                    if(shield) ink.Mark(ink.disc,x,y,s,0x7440ea,.21f);
+                    ink.Mark(ink.ring,x,y,s,shield?0xb597ff:Aqua,shield?.79f:.96f);
+                    if(shield) ink.Mark(ink.ring,x,y,s*.94f,White,.42f);
+                    else for(int i=0;i<4;i++)
+                    {
+                        float angle=game.Time+i*PI*.5f;
+                        ink.Mark(ink.spark,x+.5f*s*Cos(angle),y+.5f*s*Sin(angle),s*.19f,Aqua);
+                    }
+                }
+            }
+            if(game.Escorting && game.Flock[0].Live)
+            {
+                float x=width*(game.Flock[0].x-game.Scroll);
+                float s=game.Size;
+                ink.Stamp(ink.ring,x,862,103*s,29*s,Aqua);
+                for(int side=-1;side<=1;side+=2)
+                    ink.Stamp(Texture2D.whiteTexture,x+side*9*s,706+Sin(game.Time*5)*6,27*s,7*s,Aqua,1,side*36);
+                if(game.Lead.Charge>0)
+                {
+                    var p=game.Face;
+                    ink.Mark(ink.ring,p.x*width,p.y,s*(176-85*game.Lead.Charge),0xff6538);
+                    ink.Mark(ink.ring,p.x*width,p.y,s*(167-85*game.Lead.Charge),Gold);
+                }
+            }
+        }
+
+        void FlightGuide(Shot egg,float width,float time,bool ready)
+        {
+            // Sample the same projected arc used by AdvanceShots. The marker
+            // predicts the impact point, not where a moving dragon will be.
+            var span=egg.destination-egg.start;
+            span.x*=width;
+            float length=span.magnitude;
+            if(length<55) return;
+            int count=Clamp(RoundToInt(length/27),3,42);
+            float drift=Repeat(time*2.4f,1);
+            for(int i=0;i<count;i++)
+            {
+                float t=(i+drift)/count;
+                if((1-t)*length<36) break;
+                var p=egg.At(t,default);
+                float size=Lerp(10,6,t);
+                float alpha=Min(1,t*length/30)*(ready?1:.5f);
+                ink.Mark(ink.disc,p.x*width,p.y,size+4,Ink,.8f*alpha);
+                ink.Mark(ink.disc,p.x*width,p.y,size,ready?White:0xb7bbc5,alpha);
+            }
+        }
+
         public void Draw(float width,float time,Siege game,bool cursor,Occasion festival)
         {
             ink.Stamp(ink.vignette,width/2,450,width,900);
@@ -256,8 +362,9 @@ namespace Emberkeep
             if(game==null) return;
 
             if(game.StoryBoss && game.Phase==Phase.Fight) BossSigns(game,width);
+            if(game.Phase==Phase.Fight) ChallengeSigns(game,width);
             pickup.Draw(ink,game,width,time);
-            impacts.Draw(game,inferno,smoke,casts[(int)Element.Earth]);
+            impacts.Draw(game,time,inferno,smoke,casts[(int)Element.Earth]);
             if(gemAge<.84f)
             {
                 float f=SmoothStep(0,1,(gemAge-.14f)/.7f);
@@ -299,7 +406,8 @@ namespace Emberkeep
             if(cursor && game.CanAim && game.Aimed)
             {
                 float x=game.Target.x*width,y=game.Target.y;
-                int color=game.Ready?Gold:0xb7bbc5;
+                int color=game.Eggs==0?Hud.LowAmmoColor:game.Ready?Gold:0xb7bbc5;
+                if(game.Eggs>0) FlightGuide(game.AimedEgg(),width,time,game.Ready);
                 ink.Mark(ink.ring,x,y,40+game.Reload*20,Ink,.83f);
                 ink.Mark(ink.ring,x,y,35+game.Reload*20,color);
                 ink.Mark(ink.disc,x,y,6,color);
@@ -348,15 +456,12 @@ namespace Emberkeep
                 };
                 ink.Breath.Submit(game,shot,time,size*Max(.78f,game.Size)*ink.projectileScale,age);
             }
+            GunSmoke(game,time);
+            DrawGuard(game,time);
+            foreach(var (egg,age) in wakes) EggWake(game,egg,time,age);
             foreach(var p in game.Shots) Projectile(game,p,time);
             Afterglow(game,time);
             ink.StackCasts();
-            if(game.Recoil>.42f)
-            {
-                float x=game.Muzzle.x*width,y=game.Muzzle.y;
-                ink.Mark(ink.glow,x,y,168*game.Recoil,Gold,.88f);
-                ink.Mark(inferno,x,y,76*game.Recoil,White);
-            }
             foreach(var p in cloud)
             {
                 float a=p.age, f=1-p.age/p.life;
@@ -383,6 +488,8 @@ namespace Emberkeep
         // circles and the egg itself retain their gameplay colours.
         internal void Outfit(int id,Vector2 muzzle,float time,float size,float recoil)
         {
+            // Let the launch particles take over from the stationary idle motes.
+            if(exhaust.Count>0 && exhaust[^1].age<.19f) return;
             int tint=id switch {
                 0=>0xffc768,1=>0xc4abff,2=>0xb6fb62,3=>0x87edff,
                 4=>0xffe964,5=>0xff7725,6=>0xfba1eb,_=>0xffd458
@@ -437,7 +544,8 @@ namespace Emberkeep
         const float StrikeLife=.36f;
         internal void Discharge(Shot shot)
         {
-            if(shot.technique is Technique.Arc or Technique.Thunderbolt) strikes.Add((shot,0));
+            if(shot.spell==Spell.Egg) wakes.Add((shot,0));
+            else if(shot.technique is Technique.Arc or Technique.Thunderbolt) strikes.Add((shot,0));
             else if(shot.element is Element.Fire or Element.Ice or Element.Earth) landings.Add((shot,0));
         }
 
@@ -579,6 +687,7 @@ namespace Emberkeep
             }
             if(egg)
             {
+                EggWake(g,p,t,0);
                 ink.Mark(ink.glow,x,y,2.2f*s,p.element==Element.Plain?Gold:color,.8f);
                 if(p.element!=Element.Plain)
                 {
@@ -594,10 +703,17 @@ namespace Emberkeep
                 ink.Stamp(shells[(int)p.element],x,y,s*1.18f,s*1.18f,0xffffff,1,18*Sin(p.progress*PI*3));
                 return;
             }
+            if(p.spell==Spell.Riposte)
+            {
+                // Retain the reflected element at the head. The shield
+                // supplies the wake instead of the incoming attack's tail.
+                if(p.element is Element.Fire or Element.Ice) ink.Breath.Submit(g,p,t,s*.62f);
+                else Ball(x,y,s*.78f,t,p.element);
+                return;
+            }
             if(p.element is Element.Fire or Element.Ice)
             {
                 ink.Breath.Submit(g,p,t,s);
-                if(!fire) ink.Mark(ink.ring,x,y,s*1.66f,Aqua);
                 return;
             }
             for(int i=14;i>0;i--)
@@ -612,7 +728,6 @@ namespace Emberkeep
                     ink.Stamp(casts[(int)p.element],tx+wobble,a.y,s*.38f*f,s*.35f*f,White,.89f,t*93+i*80);
                 else ink.Mark(ink.gem,tx+wobble,a.y,s*.19f*f,White,.84f);
             }
-            if(!fire) ink.Mark(ink.ring,x,y,s*1.3f,Aqua);
             Ball(x,y,s,t,p.element);
         }
     }

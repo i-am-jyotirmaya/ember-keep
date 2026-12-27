@@ -50,17 +50,18 @@ namespace Emberkeep
             return image;
         }
 
-        void Label(string label,TMP_FontAsset font,float y,float size,int color)
+        TMP_Text Label(string label,TMP_FontAsset font,float y,float size,int color,RectTransform parent=null)
         {
             var go=new GameObject(label,typeof(RectTransform),typeof(TextMeshProUGUI));
             go.layer=gameObject.layer;
-            go.transform.SetParent(footer,false);
+            go.transform.SetParent(parent?parent:footer,false);
             var text=go.GetComponent<TextMeshProUGUI>();
             text.font=font;
             text.color=C(color);
             text.text=label;
             Type(text,0,y,1150,58,size);
             if(font==heading) text.characterSpacing=6;
+            return text;
         }
 
         void Compose()
@@ -112,14 +113,65 @@ namespace Emberkeep
             Label("Stop to aim. Fire where the dragon will be when the egg arrives.",body,-53,30,White);
         }
 
+        static bool SkipPressed => Keyboard.current?.anyKey.wasPressedThisFrame==true ||
+            Pointer.current?.press.wasPressedThisFrame==true ||
+            Gamepad.current?.buttonSouth.wasPressedThisFrame==true;
+
+        // A separate title card keeps the same order in the editor and player.
+        // The midnight backdrop is already up, with the crest still hidden.
+        IEnumerator Studio()
+        {
+            var group=new GameObject("Little Havoc Games",typeof(RectTransform),typeof(CanvasGroup));
+            group.layer=gameObject.layer;
+            var panel=(RectTransform)group.transform;
+            panel.SetParent(root,false);
+            var fade=group.GetComponent<CanvasGroup>();
+            var bloom=Art("Starlight",glow,0x284790,panel);
+            Box(bloom,0,85,1120,920);
+            var mark=Art("Gold frame",null,Gold,panel);
+            Box(mark,0,137,97,97);
+            mark.rectTransform.localRotation=Quaternion.Euler(0,0,45);
+            Box(Art("Midnight enamel",null,0x112248,mark.rectTransform),0,0,89,89);
+            var star=Art("Studio star",spark,0xffde83,panel);
+            Box(star,0,137,105,105);
+            var name=Label("Little Havoc",heading,0,128,0xfff3d2,panel);
+            Type(name,0,-14,1080,165,128);
+            name.characterSpacing=1;
+            var games=Label("GAMES",body,-129,45,Gold,panel);
+            // Kerning pairs can suppress tracking on individual letters.
+            games.fontFeatures=new();
+            games.characterSpacing=29;
+            for(int side=-1;side<=1;side+=2)
+            {
+                Box(Art("Rule",null,0xbe9558,panel),side*253,-129,155,2);
+                Box(Art("Spark",spark,Gold,panel),side*345,-129,20,24);
+                Box(Art("Satellite",spark,Aqua,panel),side*96,137,28,33);
+            }
+            for(float time=0;time<1.85f;time+=Min(.08f,Time.unscaledDeltaTime))
+            {
+                if(time>.15f && SkipPressed) break;
+                float unit=900f/Max(Screen.height,1);
+                panel.localScale=Vector3.one*Min(1,Screen.safeArea.width*unit/1050);
+                panel.anchoredPosition=(Screen.safeArea.center-new Vector2(Screen.width,Screen.height)*.5f)*unit;
+                fade.alpha=SmoothStep(0,1,time/.24f)*(1-SmoothStep(0,1,(time-1.5f)/.35f));
+                star.rectTransform.localScale=Vector3.one*(.92f+.15f*Sin(PI*time/1.85f));
+                yield return null;
+            }
+            group.SetActive(false);
+            Destroy(group);
+        }
+
         IEnumerator Start()
         {
             Application.targetFrameRate=60;
             DontDestroyOnLoad(gameObject);
             Compose();
-            // In the player Unity displays the crest while starting the engine.
-            // Show it here too when previewing inside the Editor.
-            float intro=Application.isEditor?1.15f:0;
+            // The native crest is disabled so it cannot precede the studio.
+            int crestParts=root.childCount;
+            for(int i=1;i<crestParts;i++) root.GetChild(i).gameObject.SetActive(false);
+            yield return Studio();
+            for(int i=1;i<crestParts;i++) root.GetChild(i).gameObject.SetActive(true);
+            const float intro=1.15f;
             float elapsed=0,progress=0,outro=0;
             bool skip=false;
             void Draw()
@@ -157,6 +209,7 @@ namespace Emberkeep
                 curtain.alpha=1-SmoothStep(0,1,outro/.38f);
             }
             Draw();
+            if(PlayerPrefs.GetInt(Soundtrack.Muted)==0) StartCoroutine(PlayCrest());
             yield return null;
             // The same overlay tracks an opening story sheet on a direct
             // Editor preview and the full asynchronous level in a build.
@@ -166,9 +219,7 @@ namespace Emberkeep
             {
                 float dt=Min(Time.unscaledDeltaTime,.08f);
                 elapsed+=dt;
-                skip|=Keyboard.current?.anyKey.wasPressedThisFrame==true ||
-                    Pointer.current?.press.wasPressedThisFrame==true ||
-                    Gamepad.current?.buttonSouth.wasPressedThisFrame==true;
+                skip|=SkipPressed;
                 if(skip) elapsed=Max(elapsed,intro+.46f);
                 // Reveal progress with the painting, even when the level
                 // finished loading behind the crest on a fast device.
@@ -179,6 +230,21 @@ namespace Emberkeep
                 yield return null;
             }
             Destroy(gameObject);
+        }
+
+        IEnumerator PlayCrest()
+        {
+            // Start the chime with the crest, after the studio card.
+            if(!preview && FindAnyObjectByType<Camera>() is Camera camera)
+                camera.gameObject.AddComponent<AudioListener>();
+            var clip=Soundtrack.Load("CrestChime");
+            if(!clip) yield break;
+            while(clip.loadState==AudioDataLoadState.Loading) yield return null;
+            if(clip.loadState!=AudioDataLoadState.Loaded) yield break;
+            var speaker=gameObject.AddComponent<AudioSource>();
+            speaker.playOnAwake=false;
+            speaker.spatialBlend=0;
+            speaker.PlayOneShot(clip,.40f);
         }
 
         void OnDestroy()

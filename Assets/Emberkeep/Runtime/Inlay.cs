@@ -36,14 +36,16 @@ namespace Emberkeep
             if(breath) breath.Begin();
         }
 
-        T Layer<T>(string label) where T:Graphic
+        T Layer<T>(string label) where T:Graphic => Layer<T>(label,transform);
+
+        internal static T Layer<T>(string label,Transform parent) where T:Graphic
         {
             var obj=new GameObject(label,typeof(RectTransform),typeof(T));
-            obj.layer=gameObject.layer;
+            obj.layer=parent.gameObject.layer;
             var layer=obj.GetComponent<T>();
             layer.raycastTarget=false;
             var rect=layer.rectTransform;
-            rect.SetParent(transform,false);
+            rect.SetParent(parent,false);
             rect.pivot=Vector2.up;
             rect.anchorMin=Vector2.zero;
             rect.anchorMax=Vector2.one;
@@ -104,6 +106,7 @@ namespace Emberkeep
 
         public void EndFrame()
         {
+            if(lightning) lightning.Illuminate();
             for(int i=count;i<previous;i++) pool[i].enabled=false;
             previous=count;
             foreach(var pair in groups)

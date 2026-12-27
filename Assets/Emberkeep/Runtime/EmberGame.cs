@@ -8,7 +8,7 @@ namespace Emberkeep
     [RequireComponent(typeof(Camera))]
     public sealed partial class EmberGame : MonoBehaviour
     {
-        const string HighScore="emberkeep.best", Muted="emberkeep.muted";
+        const string HighScore="emberkeep.best";
         public Lookout scene;
         Inlay ink;
         public Hud hud;
@@ -18,7 +18,7 @@ namespace Emberkeep
         AdSession ads;
         bool paying,lateReward;
         Siege payingFor;
-        int reviveFrame=-1;
+        int consumedPointerFrame=-1;
 
         void RequestRevive(bool watch)
         {
@@ -32,7 +32,7 @@ namespace Emberkeep
             {
                 if(!Current() || !fallen.Revive(rewarded)) return;
                 if(fallen.Mission.watch) { progress.Watch.defeated=false; progress.Save(); }
-                reviveFrame=Time.frameCount;
+                consumedPointerFrame=Time.frameCount;
                 Change(Page.Battle);
             }
 
@@ -67,6 +67,7 @@ namespace Emberkeep
         Storybook story;
         CampaignSave save;
         Practice practice;
+        KeepHub hub;
         Reminders reminders;
         LandscapeGate landscape;
         GameOpening opening;
@@ -82,15 +83,21 @@ namespace Emberkeep
         Action afterPractice;
         bool campaign,cursorHidden;
         int startLevel;
-        InputAction revive;
+        InputAction revive,menuBack;
         bool reviveRequested;
         Page page, previous;
         float clock,moveAxis;
-        int best, previousBest, finger=-1;
+        int best, previousBest;
         bool touch, mouseDeck, stickAim, gamepadHints;
+        const int NoPointer=-2; // Mouse is -1. Touches use their slot index.
+        int aimPointer=NoPointer;
+        bool spaceArmed, southArmed, triggerArmed, padAiming, waitForCenter, cancelledMouse;
+        bool HoldingAim => aimPointer!=NoPointer || spaceArmed || southArmed || triggerArmed || padAiming;
         int moveFinger=-1;
-        int moveDirection;
         bool TouchUI => touch || Application.isMobilePlatform;
+
+        DisplayOptions display;
+        SettingsPanel settings;
 
         void Awake()
         {
@@ -105,7 +112,11 @@ namespace Emberkeep
             revive=new InputAction("Revive",InputActionType.Button,binding:"<Keyboard>/r");
             revive.AddBinding("<Gamepad>/buttonNorth");
             revive.performed+=_=>reviveRequested=page==Page.Result;
+            // Android can deliver both edges of the first Back press in one input update.
+            menuBack=new InputAction("Menu Back",InputActionType.Button,binding:"<Keyboard>/escape");
+            menuBack.AddBinding("<Gamepad>/buttonEast");
             scene.Initialize();
+            display=new DisplayOptions(scene);
             ink=hud.effects;
             hud.Bind(Act);
             book=new ProgressBook();
@@ -118,20 +129,28 @@ namespace Emberkeep
             store=new KeeperStore(progress);
             progress.Today(DateTime.Now,save.TutorialDone);
             reminders=new Reminders(progress,save);
-            atlas=new SkyAtlas(hud,progress,save,SelectStage,ReadBook,()=>Act(Choice.Home),audioBed.Play,store,reminders);
+            atlas=new SkyAtlas(hud,progress,save,SelectStage,ReadBook,()=>Act(Choice.Home),audioBed.Play,store,reminders,book,OpenShopSkin);
+            hub=new KeepHub(hud,atlas,Act,tab=>
+            {
+                if(page==Page.Atlas) atlas.Switch(tab);
+                else if(page==Page.Home) OpenAtlas(destination:tab);
+                audioBed.Play(Cue.Click);
+            },()=>Change(Page.Title));
 #if EMBERKEEP_STUDY
             // No ad session, age collection, store initialization or sign in.
             ads=null;
 #elif (UNITY_EDITOR || UNITY_ANDROID) && !EMBERKEEP_CHECK
-            ads=new AdSession(hud,store,progress);
+            ads=new AdSession(hud,store,progress,()=>audioBed.Play(Cue.Click));
             atlas.ChapterBreak=ads.ChapterBreak;
 #else
             store.Initialize();
 #endif
             practice=new Practice(hud,Act);
+            report=new BattleReport(hud,FinishReport);
+            settings=new SettingsPanel(hud,display,()=>Act(Choice.Close));
             landscape=new LandscapeGate(hud);
             fx=new Fireworks(ink);
-            audioBed.Initialize(PlayerPrefs.GetInt(Muted)==0);
+            audioBed.Initialize(PlayerPrefs.GetInt(Soundtrack.Muted)==0);
             touch=Application.isMobilePlatform;
             scene.Attract(0);
 #if !EMBERKEEP_CHECK
@@ -149,11 +168,17 @@ namespace Emberkeep
 #endif
         }
 
-        void OnEnable() => revive?.Enable();
+        void OnEnable()
+        {
+            revive?.Enable();
+            menuBack?.Enable();
+        }
         void OnDisable()
         {
             ShowPointer(true);
+            display?.StopPulse(true);
             revive?.Disable();
+            menuBack?.Disable();
             reviveRequested=false;
         }
         void OnDestroy()
@@ -161,10 +186,13 @@ namespace Emberkeep
 #if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
             study?.Dispose();
 #endif
+            display?.Dispose();
             ads?.Dispose();
             store?.Dispose();
             collection?.Dispose();
             revive?.Dispose();
+            menuBack?.Dispose();
+            story?.Dispose();
         }
 
         void ShowPointer(bool visible)
@@ -184,6 +212,7 @@ namespace Emberkeep
         }
         void OnApplicationPause(bool paused)
         {
+            if(paused && page==Page.Home) hub.Settle();
             if(paused && page==Page.Battle) Change(Page.Pause);
 #if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
             study?.Visibility(pause:paused);
@@ -195,14 +224,23 @@ namespace Emberkeep
 
         void Change(Page to)
         {
+            if(page==Page.Report) report.Close();
+            if(page==Page.Settings) settings.Close();
+            if(to==Page.Home) pendingRound=null;
             if(page==Page.Atlas) atlas.Close();
             if(page is Page.Upgrade or Page.Result) atlas.ReturnGoals();
             if(to==Page.Checkpoint) reminders.Visited(Destination.Campaign);
             if(to is Page.Result or Page.Upgrade) progress.Today(DateTime.Now,save.TutorialDone);
-            if(to==Page.Title) singleDuel=false;
+            if(to is Page.Title or Page.Home) singleDuel=false;
+            if(to==Page.Home) hub.Enter(page==Page.Title);
             page=to;
-            if(to!=Page.Battle) ShowPointer(true);
-            finger=-1;
+            if(to!=Page.Battle)
+            {
+                ShowPointer(true);
+                display.StopPulse(true);
+            }
+            aimPointer=NoPointer;
+            spaceArmed=southArmed=triggerArmed=padAiming=waitForCenter=cancelledMouse=false;
             mouseDeck=false;
             moveFinger=-1;
         }
@@ -218,10 +256,13 @@ namespace Emberkeep
 #endif
         }
 
+        void DamageFeedback() => display.DamagePulse(gamepadHints?Gamepad.current:null);
+
         void Signal(Cue sound,Vector2 at)
         {
             var kind=sound==Cue.Flame?game.CastElement:sound==Cue.Damage?game.PlayerStatus.Latest:Element.Plain;
-            fx.Spray(sound,at,kind);
+            if(sound==Cue.Launch) fx.Launch(game);
+            else fx.Spray(sound,at,kind);
             audioBed.Play(sound);
         }
 
@@ -235,24 +276,32 @@ namespace Emberkeep
 
         void NewCampaign()
         {
-#if EMBERKEEP_CLOSED_CINDER || (EMBERKEEP_STUDY && !EMBERKEEP_STORY_FIRST)
-            // FinishPractice sets TutorialSeen before re-entering here. Show
-            // the intact, skippable story once, then launch a fresh scored duel.
-            if(FirstTime) { Train(NewCampaign,true); return; }
-#endif
-            Chapter(0,()=>
+#if EMBERKEEP_CINDER_FIRST
+            if(FirstTime)
             {
-                if(FirstTime) Train(()=>Launch(0,true));
+                Train(()=>
+                {
+                    Change(Page.Story);
+                    story.OpenIntro(()=>Launch(0,true),false,flashback:true);
+                },true);
+                return;
+            }
+#endif
+            bool train=FirstTime;
+            Change(Page.Story);
+            story.OpenIntro(()=>
+            {
+                if(train) Train(()=>Launch(0,true));
                 else Launch(0,true);
-            });
+            },train);
         }
 
         Siege EncounterGame(int level,Diamonds purse,Mission? mission=null) => new Siege(scene.ResolveEgg,
             seed:mission?.watch==true?progress.Watch.seed+mission.Value.number:null,
             wallet:purse,level:level,profile:purse==wallet?progress:null,mission:mission)
         {
-            Signal=Signal,Inflict=audioBed.ElementHit,Impact=fx.Impact,PrepareCast=scene.ProjectDragon,
-            HurtVoice=audioBed.HurtVoice,HenVoice=audioBed.HenVoice,Discharge=fx.Discharge
+            Signal=Signal,Damaged=DamageFeedback,Inflict=audioBed.ElementHit,Impact=fx.Impact,PrepareCast=scene.ProjectDragon,
+            HurtVoice=audioBed.HurtVoice,HenVoice=audioBed.HenVoice,Discharge=fx.Discharge,ReturnFlight=fx.TrackReturn
         };
 
         void Train(Action after=null,bool rescue=false)
@@ -264,6 +313,18 @@ namespace Emberkeep
             game.Practice=true;
             fx.Reset();
             Change(Page.Battle);
+        }
+
+        void FinishPractice()
+        {
+#if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
+            study?.Session?.FinishLesson(practice.Lesson==Practice.Step.Ready);
+#endif
+            save.FinishTutorial(practice.Lesson==Practice.Step.Ready,afterPractice==null);
+            var next=afterPractice;
+            afterPractice=null;
+            if(next==null) Act(Choice.Home);
+            else next();
         }
 
         void ResumeCampaign()
@@ -304,52 +365,67 @@ namespace Emberkeep
             story.Open(0,round==0?0:Chronicles.Start(0,round),Chronicles.End(0,round),after);
         }
 
+        void OpenShopSkin(int skin)
+        {
+            if(page!=Page.Atlas || atlas.DestinationTab!=SkyAtlas.Tab.Shop || atlas.Confirming) return;
+            previous=page;
+            Change(Page.Collection);
+            collection.PreviewSkin(skin,selected=>
+            {
+                atlas.ShopSlot=selected;
+                Act(Choice.Close);
+            });
+        }
+
         void Act(Choice action)
         {
             if(action==Choice.None || opening || ads?.Blocking==true) return;
+            if(page==Page.Title && action!=Choice.Enter) return;
+            if(page==Page.Home && action==Choice.Campaign && !hub.Ready) return;
 #if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
             if(study?.Blocking==true) return;
-            if(action==Choice.Privacy && page==Page.Title) { study?.Open(); return; }
+            if(action==Choice.Privacy && page==Page.Home) { study?.Open(); return; }
             if(action==Choice.Campaign) study?.Session?.Emit("play_pressed",FirstTime?"new":"continue");
             if(action==Choice.Play && page==Page.Result && !paying) study?.Session?.Retrying();
 #endif
             switch(action)
             {
+                case Choice.Enter:
+                    if(page!=Page.Title) return;
+                    Change(Page.Home);
+                    break;
                 case Choice.Privacy:
-                    if(page==Page.Title) ads?.Settings();
+                    if(page==Page.Home) ads?.Settings();
                     return;
                 case Choice.Atlas:
                     OpenAtlas();
                     break;
                 case Choice.Campaign:
-                    if(!save.CanResume && progress.Cleared>=8) OpenAtlas();
+                    if(!save.CanResume && progress.Cleared>=8) OpenAtlas(progress.Next);
                     else if(!save.CanResume) NewCampaign();
                     else
                     {
                         Change(Page.Checkpoint);
-                        story.Checkpoint(save,ResumeCampaign,NewCampaign,()=>Change(Page.Title));
+                        story.Checkpoint(save,ResumeCampaign,NewCampaign,()=>Change(Page.Home));
                     }
                     break;
                 case Choice.Practice:
-                    if(page==Page.Guide && previous==Page.Title) Train();
+                    if(page==Page.Guide && previous==Page.Home) Train();
+                    break;
+                case Choice.AcknowledgePractice:
+                    if(page!=Page.Battle || !game.Practice || practice.Lesson!=Practice.Step.Dialogue) return;
+                    practice.Acknowledge();
                     break;
                 case Choice.FinishPractice:
-                    if(page!=Page.Battle || !game.Practice) return;
-#if EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
-                    study?.Session?.FinishLesson(practice.Lesson==Practice.Step.Ready);
-#endif
-                    save.FinishTutorial(practice.Lesson==Practice.Step.Ready,afterPractice==null);
-                    var next=afterPractice;
-                    afterPractice=null;
-                    if(next==null) Act(Choice.Home);
-                    else next();
+                    if(page!=Page.Battle || !game.Practice || !practice.CanFinishManually) return;
+                    FinishPractice();
                     break;
                 case Choice.Story:
                     OpenAtlas(library:true);
                     break;
                 case Choice.Play:
                     // An already revived duel must ignore stale result clicks.
-                    if(paying || page is not (Page.Title or Page.Result)) return;
+                    if(paying || page is not (Page.Home or Page.Result)) return;
                     if(JourneyResult()) return;
                     if(page==Page.Result && campaign && save.CanResume && game.Phase==Phase.Defeat)
                     { ResumeCampaign(); return; }
@@ -357,7 +433,7 @@ namespace Emberkeep
                     Launch(page==Page.Result && game.Phase==Phase.Defeat?startLevel:0,campaign && page==Page.Result);
                     return;
                 case Choice.Collection:
-                    if(page!=Page.Title && page!=Page.Pause) return;
+                    if(page!=Page.Home && page!=Page.Pause) return;
                     previous=page;
                     Change(Page.Collection);
                     break;
@@ -366,12 +442,23 @@ namespace Emberkeep
                     if(page==Page.Result) RequestRevive(action==Choice.WatchAd);
                     return;
                 case Choice.Home:
+                    if(page==Page.Result && game.Escorting)
+                    {
+                        OpenAtlas(SkyRoute.BeforeEscort(game.Mission.region),escort:true);
+                        break;
+                    }
                     if(game!=null && game.Mission.watch && game.Phase==Phase.Defeat) progress.EndWatch();
                     Record();
                     afterPractice=null;
                     game=null;
                     fx.Reset();
-                    Change(Page.Title);
+                    Change(Page.Home);
+                    break;
+                case Choice.Settings:
+                    if(page is not (Page.Home or Page.Pause)) return;
+                    previous=page;
+                    Change(Page.Settings);
+                    settings.Open();
                     break;
                 case Choice.Guide:
                 case Choice.Controls:
@@ -388,7 +475,10 @@ namespace Emberkeep
                     if(page!=Page.Controls) return;
                     hud.Menu.Apply(action);
                     break;
-                case Choice.Close: Change(previous); break;
+                case Choice.Close:
+                    Change(previous);
+                    if(page==Page.Atlas) atlas.ReturnToSelection();
+                    break;
                 case Choice.Pause: Change(Page.Pause); break;
                 case Choice.Resume: Change(Page.Battle); break;
                 case Choice.First:
@@ -397,77 +487,122 @@ namespace Emberkeep
                     game.Upgrade(action==Choice.First);
                     if(campaign) save.Track(game);
                     fx.Reset();
-                    // The original campaign advances from the forge without opening the atlas.
-                    void ContinueCampaign() => Chapter(game.Round,()=>Change(Page.Battle));
+                    void ContinueCampaign()
+                    {
+                        if(progress.OfferEscort(game.Round-1)) OpenAtlas(game.Round-1,escort:true);
+                        else Chapter(game.Round,()=>Change(Page.Battle));
+                    }
                     if(!campaign) Change(Page.Battle);
                     else if(ads==null) ContinueCampaign();
                     else ads.ChapterBreak(ContinueCampaign);
                     break;
                 case Choice.Sound:
                     audioBed.Enabled=!audioBed.Enabled;
-                    PlayerPrefs.SetInt(Muted,audioBed.Enabled?0:1);
+                    PlayerPrefs.SetInt(Soundtrack.Muted,audioBed.Enabled?0:1);
                     PlayerPrefs.Save();
                     break;
             }
             audioBed.Play(Cue.Click);
         }
 
-        void Pointer(ref Orders order,int id,Vector2 p,bool down,bool held)
+        void CancelAim(ref Orders order)
+        {
+            cancelledMouse=aimPointer==-1 || spaceArmed;
+            waitForCenter=padAiming;
+            aimPointer=NoPointer;
+            spaceArmed=southArmed=triggerArmed=padAiming=false;
+            game.CancelAim();
+            order.aimPoint=order.aimStick=null;
+            order.firing=false;
+        }
+
+        void Pointer(ref Orders order,int id,Vector2 p,bool down,bool held,bool cancelled=false)
         {
             // A short tap can press and release in one frame. If the UI ran
-            // first, its revive click still belongs to the result screen.
-            if(page!=Page.Battle || reviveFrame==Time.frameCount) return;
+            // first, a revive or replay click belongs to the previous screen.
+            if(page!=Page.Battle || consumedPointerFrame==Time.frameCount) return;
             var viewport=scene.lens.ScreenToViewportPoint(p);
             var point=new Vector2(viewport.x,900*(1-viewport.y));
-            if(game.Practice && practice.Over(p) && (down || id<0 && !mouseDeck)) return;
-            if(id<0 && !TouchUI && !stickAim && point.y<690) order.aimPoint=point;
+            bool sky=viewport.x>=0 && viewport.x<=1 && point.y>=0 && point.y<690;
+            bool lesson=game.Practice && practice.Over(p);
+            if(down)
+            {
+                // A new touch can reuse a slot before we see the old release.
+                if(aimPointer==id) aimPointer=NoPointer;
+                if(moveFinger==id) moveFinger=-1;
+                if(id<0) mouseDeck=cancelledMouse=false;
+                if(id>=0 && hud.CancelAt(p))
+                {
+                    CancelAim(ref order);
+                    return;
+                }
+                if(lesson) return;
+            }
+            if(id<0 && !TouchUI && !stickAim && !mouseDeck && !cancelledMouse && aimPointer==NoPointer && sky && !lesson)
+                order.aimPoint=point;
+            int direction=id>=0?hud.MoveAt(point,scene.Width):0;
             if(down)
             {
                 var hit=hud.At(p);
                 if(hit==Choice.Reflect) order.guard=true;
                 if(hit!=Choice.None) return;
-                if(TouchUI && hud.PickupAt(point,scene.Width))
+                if(TouchUI && !game.Escorting && hud.PickupAt(point,scene.Width))
                 {
                     order.pickup=true;
                     return;
                 }
-                int direction=TouchUI?hud.MoveAt(point,scene.Width):0;
-                if(direction!=0 && moveFinger<0)
+                if(direction!=0)
                 {
-                    moveFinger=id;
-                    moveDirection=direction;
+                    if(moveFinger<0 && !HoldingAim) moveFinger=id;
                 }
-                else if(direction==0 && point.y>=690)
+                else if(sky && aimPointer==NoPointer && moveFinger<0 && !order.Moving)
+                    aimPointer=id;
+                else if(id<0 && point.y>=690)
+                    mouseDeck=true;
+            }
+            // A drag owns the shot until release. Crossing the deck, the
+            // arrows or another control holds the last valid target.
+            if(aimPointer==id)
+            {
+                if(cancelled || !held && id>=0 && hud.CancelAt(p))
                 {
-                    if(id<0) mouseDeck=true;
-                    else if(finger<0) finger=id;
+                    CancelAim(ref order);
+                    return;
                 }
-                else if(direction==0)
-                {
+                order.axis=0;
+                order.destination=null;
+                if(sky && !lesson && direction==0 && hud.At(p)==Choice.None &&
+                    (!TouchUI || game.Escorting || !hud.PickupAt(point,scene.Width)) && !hud.CancelAt(p))
                     order.aimPoint=point;
-                    order.aimStick=null;
+                order.aimStick=null;
+                if(!held)
+                {
+                    aimPointer=NoPointer;
                     order.firing=true;
                 }
+                return;
             }
             if(id>=0 && moveFinger==id)
             {
-                if(!held) moveFinger=-1;
-                else
-                {
-                    int over=hud.MoveAt(point,scene.Width);
-                    if(over!=0) moveDirection=over;
-                    order.axis=moveDirection;
-                }
+                if(!held || cancelled) moveFinger=-1;
+                else if(direction!=0) order.axis=direction;
                 return;
             }
-            if(id<0?!mouseDeck:finger!=id) return;
+            if(id>=0 || !mouseDeck) return;
             if(!held)
             {
-                if(id<0) mouseDeck=false;
-                else finger=-1;
+                mouseDeck=false;
                 return;
             }
             order.destination=point.x+game.Scroll;
+        }
+
+        bool Released(UnityEngine.InputSystem.Controls.ButtonControl button,ref bool armed)
+        {
+            if(button.wasPressedThisFrame) armed=page==Page.Battle;
+            bool fire=armed && button.wasReleasedThisFrame;
+            if(!button.isPressed) armed=false;
+            return fire;
         }
 
         Orders InputFrame()
@@ -491,9 +626,9 @@ namespace Emberkeep
                 pad.rightTrigger.wasPressedThisFrame || pad.leftShoulder.wasPressedThisFrame ||
                 pad.leftStick.ReadValue().sqrMagnitude>.04f || pad.rightStick.ReadValue().sqrMagnitude>.04f ||
                 pad.dpad.ReadValue().sqrMagnitude>.04f) gamepadHints=true;
-            if(page==Page.Atlas)
+            if(page is Page.Home or Page.Atlas)
             {
-                atlas.Navigate(keys,pad);
+                hub.Navigate(page==Page.Atlas,keys,pad,menuBack.WasPressedThisFrame());
                 return default;
             }
             if(page is Page.Story or Page.Checkpoint)
@@ -506,6 +641,20 @@ namespace Emberkeep
                 collection.Navigate(keys,pad);
                 return default;
             }
+            if(page==Page.Settings)
+            {
+                settings.Navigate(keys,pad,menuBack.WasPressedThisFrame());
+                return default;
+            }
+            if(page==Page.Report)
+            {
+                if(keys?.enterKey.wasPressedThisFrame==true || keys?.spaceKey.wasPressedThisFrame==true ||
+                    pad?.buttonSouth.wasPressedThisFrame==true || menuBack.WasPressedThisFrame()) FinishReport(false);
+                else if(keys?.rKey.wasPressedThisFrame==true || pad?.buttonWest.wasPressedThisFrame==true)
+                    FinishReport(true);
+                reviveRequested=false;
+                return default;
+            }
             if(page==Page.Controls)
             {
                 Act(hud.Menu.Navigate(keys,pad));
@@ -514,6 +663,9 @@ namespace Emberkeep
             var action=Choice.None;
             var order=new Orders();
             bool enter=false,back=false,second=false;
+            if(pad==null) padAiming=triggerArmed=southArmed=waitForCenter=false;
+            bool wasAiming=HoldingAim;
+            bool cancel=false;
             if(keys!=null)
             {
                 enter=keys.enterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame ||
@@ -524,15 +676,14 @@ namespace Emberkeep
                 if((alt?keys.jKey:keys.aKey).isPressed || keys.leftArrowKey.isPressed) order.axis--;
                 if((alt?keys.lKey:keys.dKey).isPressed || keys.rightArrowKey.isPressed) order.axis++;
                 order.pickup=(alt?keys.kKey:keys.fKey).wasPressedThisFrame;
-                order.firing=keys.spaceKey.wasPressedThisFrame;
+                order.firing=Released(keys.spaceKey,ref spaceArmed);
                 order.guard=keys.leftShiftKey.wasPressedThisFrame || keys.rightShiftKey.wasPressedThisFrame ||
                     (alt?keys.uKey:keys.eKey).wasPressedThisFrame;
-                if(keys.wKey.wasPressedThisFrame && page==Page.Title) action=Choice.Atlas;
-                if(keys.sKey.wasPressedThisFrame && page==Page.Title) action=Choice.Story;
                 if(keys.mKey.wasPressedThisFrame) action=Choice.Sound;
-                if(keys.hKey.wasPressedThisFrame && page is Page.Pause or Page.Title) action=Choice.Guide;
-                if(keys.cKey.wasPressedThisFrame && page is Page.Pause or Page.Title) action=Choice.Controls;
-                if(keys.bKey.wasPressedThisFrame && page is Page.Pause or Page.Title) action=Choice.Collection;
+                if(keys.hKey.wasPressedThisFrame && page==Page.Pause) action=Choice.Guide;
+                if(keys.gKey.wasPressedThisFrame && page==Page.Pause) action=Choice.Settings;
+                if(keys.cKey.wasPressedThisFrame && page==Page.Pause) action=Choice.Controls;
+                if(keys.bKey.wasPressedThisFrame && page==Page.Pause) action=Choice.Collection;
                 if(keys.qKey.wasPressedThisFrame && page is Page.Pause or Page.Result) action=Choice.Home;
             }
             if(pad!=null)
@@ -542,38 +693,70 @@ namespace Emberkeep
                 back|=pad.startButton.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame;
                 bool swap=hud.Menu.SwapSticks;
                 var stick=(swap?pad.leftStick:pad.rightStick).ReadValue();
-                if(stick.sqrMagnitude>.04f)
+                if(stick.sqrMagnitude<=.04f) waitForCenter=false;
+                else if(!waitForCenter && page==Page.Battle && aimPointer==NoPointer)
                 {
-                    stickAim=true;
+                    stickAim=padAiming=true;
+                    touch=false;
                     order.aimStick=new Vector2(stick.x,-stick.y);
                 }
                 order.axis=Clamp(order.axis+(swap?pad.rightStick:pad.leftStick).ReadValue().x+pad.dpad.ReadValue().x,-1,1);
                 order.pickup|=pad.buttonNorth.wasPressedThisFrame;
-                order.firing|=pad.buttonSouth.wasPressedThisFrame || pad.rightTrigger.wasPressedThisFrame;
+                order.firing|=Released(pad.buttonSouth,ref southArmed);
+                order.firing|=Released(pad.rightTrigger,ref triggerArmed);
                 order.guard|=pad.leftShoulder.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame;
                 if(second && page is Page.Pause or Page.Result) action=Choice.Home;
-                if(pad.buttonNorth.wasPressedThisFrame && page is Page.Title or Page.Pause) action=Choice.Guide;
-                if(pad.leftShoulder.wasPressedThisFrame && page==Page.Title) action=Choice.Atlas;
-                if(pad.buttonWest.wasPressedThisFrame && page==Page.Title) action=Choice.Story;
-                if(pad.selectButton.wasPressedThisFrame && page is Page.Title or Page.Pause) action=Choice.Controls;
-                if(pad.rightShoulder.wasPressedThisFrame && page is Page.Title or Page.Pause) action=Choice.Collection;
+                if(pad.buttonNorth.wasPressedThisFrame && page==Page.Pause) action=Choice.Guide;
+                if(pad.leftShoulder.wasPressedThisFrame && page==Page.Pause) action=Choice.Settings;
+                if(pad.selectButton.wasPressedThisFrame && page==Page.Pause) action=Choice.Controls;
+                if(pad.rightShoulder.wasPressedThisFrame && page==Page.Pause) action=Choice.Collection;
             }
             if(mouse!=null && !Application.isMobilePlatform && (screen==null || !screen.primaryTouch.press.isPressed))
             {
                 if(mouse.leftButton.wasPressedThisFrame || mouse.delta.ReadValue().sqrMagnitude>1)
                     touch=stickAim=false;
-                Pointer(ref order,-1,mouse.position.ReadValue(),mouse.leftButton.wasPressedThisFrame,mouse.leftButton.isPressed);
-                order.guard|=mouse.rightButton.wasPressedThisFrame;
+                if(!mouse.leftButton.isPressed && mouse.delta.ReadValue().sqrMagnitude>1) cancelledMouse=false;
+                Pointer(ref order,-1,mouse.position.ReadValue(),mouse.leftButton.wasPressedThisFrame,mouse.leftButton.isPressed,
+                    !mouse.leftButton.isPressed && !mouse.leftButton.wasReleasedThisFrame);
+                if(mouse.rightButton.wasPressedThisFrame)
+                {
+                    if(wasAiming || HoldingAim || order.firing) cancel=true;
+                    else order.guard=true;
+                }
             }
             if(screen!=null)
             {
                 for(int i=0;i<screen.touches.Count;i++)
                 {
                     var point=screen.touches[i];
-                    if(!point.press.isPressed && !point.press.wasPressedThisFrame && i!=finger && i!=moveFinger) continue;
+                    var phase=point.phase.ReadValue();
+                    bool held=point.press.isPressed;
+                    bool down=point.press.wasPressedThisFrame || phase==UnityEngine.InputSystem.TouchPhase.Began;
+                    if(!held && !down && i!=moveFinger && i!=aimPointer) continue;
                     touch=true;
-                    Pointer(ref order,i,point.position.ReadValue(),
-                        point.press.wasPressedThisFrame,point.press.isPressed);
+                    Pointer(ref order,i,point.position.ReadValue(),down,held,
+                        !held && phase!=UnityEngine.InputSystem.TouchPhase.Ended);
+                }
+            }
+            if(page==Page.Battle)
+            {
+                if((wasAiming || HoldingAim) && pad?.buttonEast.wasPressedThisFrame==true)
+                {
+                    back=false;
+                    cancel=true;
+                }
+                if(cancel) CancelAim(ref order);
+                // A hover preview is never a lock. Include the release frame
+                // so movement cannot win the very frame the egg is fired.
+                if(wasAiming || HoldingAim)
+                {
+                    order.axis=0;
+                    order.destination=null;
+                }
+                if(order.firing && padAiming)
+                {
+                    padAiming=false;
+                    waitForCenter=true;
                 }
             }
             if(back) action=page switch
@@ -581,16 +764,20 @@ namespace Emberkeep
                 Page.Battle=>Choice.Pause,Page.Pause=>Choice.Resume,Page.Guide=>Choice.Close,
                 Page.Result=>Choice.Home,_=>Choice.None
             };
-            if(page==Page.Guide && previous==Page.Title &&
+            if(page==Page.Guide && previous==Page.Home &&
                 (keys?.tKey.wasPressedThisFrame==true || pad?.buttonWest.wasPressedThisFrame==true))
                 action=Choice.Practice;
-            if(page==Page.Battle && game.Practice &&
-                (keys?.tabKey.wasPressedThisFrame==true || pad?.selectButton.wasPressedThisFrame==true ||
-                enter && practice.Lesson==Practice.Step.Ready)) action=Choice.FinishPractice;
+            if(page==Page.Battle && game.Practice)
+            {
+                if(enter && practice.Lesson==Practice.Step.Dialogue) action=Choice.AcknowledgePractice;
+                else if(practice.CanFinishManually &&
+                    (keys?.tabKey.wasPressedThisFrame==true || pad?.selectButton.wasPressedThisFrame==true ||
+                    enter && practice.Lesson==Practice.Step.Ready)) action=Choice.FinishPractice;
+            }
             if(page==Page.Upgrade && second) action=Choice.Second;
             if(enter) action=page switch
             {
-                Page.Title=>Choice.Campaign,Page.Result=>Choice.Play,Page.Pause=>Choice.Resume,Page.Guide=>Choice.Close,
+                Page.Title=>Choice.Enter,Page.Result=>Choice.Play,Page.Pause=>Choice.Resume,Page.Guide=>Choice.Close,
                 Page.Upgrade=>Choice.First,_=>action
             };
             if(reviveRequested && page==Page.Result && action==Choice.None) action=Choice.Revive;
@@ -603,6 +790,7 @@ namespace Emberkeep
         void Update()
         {
 #if !EMBERKEEP_CHECK
+            display.StopPulse();
             scene.Resize();
             if(opening) return;
             if(landscape.Blocked(scene.Width))
@@ -628,7 +816,7 @@ namespace Emberkeep
             }
             reminders.Poll();
             // Defer navigation until it won't interrupt a fight, upgrade or story.
-            if(page is Page.Title or Page.Atlas)
+            if(page==Page.Home && hub.Ready || page==Page.Atlas && !atlas.Confirming)
             {
                 var target=reminders.TakeTap();
                 if(target!=Destination.None)
@@ -637,8 +825,8 @@ namespace Emberkeep
                     else if(target==Destination.Festival) Act(Choice.Home);
                     else
                     {
-                        OpenAtlas(target==Destination.Stage?progress.Next:-1,night:target==Destination.Watch);
-                        if(target==Destination.Daily) atlas.FindFight();
+                        OpenAtlas(target==Destination.Stage?progress.Next:-1,night:target==Destination.Watch,
+                            destination:target==Destination.Daily?SkyAtlas.Tab.Daily:null);
                     }
                     return;
                 }
@@ -658,12 +846,12 @@ namespace Emberkeep
         {
             moveAxis=orders.axis;
             if(page is Page.Story or Page.Checkpoint or Page.Atlas) { audioBed.Mix(page,dt,game,story.Region,story.PageIndex); return; }
-            if(page!=Page.Pause && (page is not (Page.Guide or Page.Controls or Page.Collection) || previous==Page.Title))
+            if(page!=Page.Pause && (page is not (Page.Guide or Page.Controls or Page.Collection or Page.Settings) || previous==Page.Home))
             {
                 clock+=dt;
-                fx.Tick(dt);
+                fx.Tick(dt,game);
             }
-            if(game==null) scene.Attract(clock);
+            if(game==null) scene.Attract(clock,page==Page.Title?0:hub.Reveal);
             else
             {
                 // Prime the muzzle and the head before the first shot and
@@ -681,7 +869,12 @@ namespace Emberkeep
                         orders.guard=orders.firing=orders.pickup=false;
                     }
                     scene.Show(game);
-                    if(game.Practice) { audioBed.Mix(page,dt); return; }
+                    if(game.Practice)
+                    {
+                        if(practice.AutoFinish) FinishPractice();
+                        audioBed.Mix(page,dt);
+                        return;
+                    }
                     if(!game.Expedition) book.Observe(game);
                     if(!game.Claimed && game.Phase==Phase.Falling)
                         lastLoot=progress.Reward(game);
@@ -696,14 +889,12 @@ namespace Emberkeep
                             progress.Save();
                         }
                         if(campaign && game.Phase==Phase.Forge) save.Track(game);
-                        if((game.Expedition || singleDuel) && game.Phase!=Phase.Defeat)
-                            StageWon(game.Mission);
-                        else if(campaign && game.Phase==Phase.Victory)
+                        if(game.Phase==Phase.Defeat) Change(Page.Result);
+                        else
                         {
-                            if(save.CanResume) save.Clear();
-                            Chapter(8,()=>Change(Page.Result));
+                            Change(Page.Report);
+                            report.Show(game,progress,lastLoot);
                         }
-                        else Change(game.Phase==Phase.Forge?Page.Upgrade:Page.Result);
                     }
                 }
             }
@@ -740,17 +931,20 @@ namespace Emberkeep
             ink.Weather(reading?Occasion.Off:scene.Festival,scene.Width,clock);
             if(!reading)
             {
-                fx.Draw(scene.Width,clock,game,page==Page.Battle && !TouchUI,scene.Festival);
-                if(page==Page.Title) fx.Embers(scene,clock);
-                if(page==Page.Battle || page==Page.Title)
+                fx.Draw(scene.Width,clock,game,page==Page.Battle && (!TouchUI || aimPointer!=NoPointer),scene.Festival);
+                if(page is Page.Title or Page.Home) fx.Embers(scene,clock);
+                if(page is Page.Battle or Page.Title or Page.Home)
                     fx.Outfit(scene.keep.Outfit,scene.Muzzle,clock,scene.rail.localScale.x,game?.Recoil??0);
             }
+            if(page==Page.Report) report.Layout(scene.Width);
+            if(page==Page.Settings) settings.Layout(scene.Width);
+            hud.ShowCancel(TouchUI && page==Page.Battle && aimPointer>=0,scene.Width);
             if(TouchUI && page==Page.Battle) hud.TouchButtons(scene.Width,moveAxis,game);
             if(page==Page.Battle && (game.Practice || book.Cleared==0 && game.Round==0 && !game.Expedition))
                 practice.Highlight(game,ink,scene.Width,clock,TouchUI);
             ink.EndFrame();
             hud.Menu.UseDevice(TouchUI,gamepadHints && !TouchUI);
-            hud.Render(page,game,scene.Width,best,audioBed.Enabled,TouchUI,best>previousBest,wallet.Balance,scene.Festival);
+            hud.Render(page,game,scene.Width,best,audioBed.Enabled,TouchUI,best>previousBest,wallet.Balance,scene.Festival,page==Page.Home?hub.Reveal:0);
             if(page==Page.Upgrade || page==Page.Result && game.Phase==Phase.Victory)
             {
                 var panel=page==Page.Result?ScreenPanel.Victory:game.Round==0?ScreenPanel.Forge:ScreenPanel.Arsenal;
@@ -759,10 +953,10 @@ namespace Emberkeep
             if(page is Page.Upgrade or Page.Result)
                 atlas.ResultTask(hud,game,scene.Width,PreviewResult);
             if(page==Page.Result && game.Phase==Phase.Defeat) hud.ReviveOptions(game,store,ads?.Ready==true);
-            practice.Menu(save.CanResume,page==Page.Guide && previous==Page.Title);
+            practice.Menu(page==Page.Guide && previous==Page.Home);
             practice.Render(game,scene.Width,TouchUI,gamepadHints && !TouchUI);
-            if(page==Page.Atlas) atlas.Render(scene.Width);
-            else if(reading) story.Render(scene.Width,Time.unscaledDeltaTime);
+            hub.Render(page,scene.Width,progress,save.CanResume,audioBed.Enabled);
+            if(page is Page.Story or Page.Checkpoint) story.Render(scene.Width,Time.unscaledDeltaTime);
             collection.Render(page,scene.Width,Time.unscaledDeltaTime,TouchUI,previous==Page.Pause);
         }
     }

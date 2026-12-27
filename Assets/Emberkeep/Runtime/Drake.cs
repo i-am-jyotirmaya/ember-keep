@@ -34,6 +34,7 @@ namespace Emberkeep
     {
         public Transform mouth, face, belly, eyes;
         [HideInInspector] public bool botanicalV2;
+        [HideInInspector] public bool mobileV2;
         public Joint head, jaw, tail;
         public Joint[] wings, hands;
         [Range(1,12)] public float wingSpeed = 5.8f;
@@ -48,7 +49,7 @@ namespace Emberkeep
         public Vector3 Chin => jaw.bone.TransformPoint(chin.offset);
         public Vector3 Face => face.position;
         public Vector3 Belly => belly.position;
-        Vector3 openEyes;
+        Vector3 openEyes, breathRest;
         Renderer[] pieces;
         IslandDrake island;
 
@@ -114,6 +115,7 @@ namespace Emberkeep
         // Keep its coordinates attached to each joint as the animal moves.
         void BindHide()
         {
+            if(mobileV2) breathRest=mouth.localPosition;
             pieces=GetComponentsInChildren<Renderer>(true);
             bind=new Matrix4x4[pieces.Length];
             surfaces=new Vector4[pieces.Length];
@@ -150,7 +152,8 @@ namespace Emberkeep
             {
                 Species.Glacia=>4, Species.Bramble=>1, Species.Vesper=>-6, _=>-5
             };
-            float gape=species switch
+            // The mobile sculpts already have an open bite in the neutral pose.
+            float gape=mobileV2?2:species switch
             {
                 Species.Glacia=>2, Species.Cinder=>11, Species.Bramble=>botanicalV2?1.6f:6, _=>9
             };
@@ -172,6 +175,14 @@ namespace Emberkeep
             }
             head.Rotate(pitch-flinch*13,turn,-bank*.48f);
             jaw.Rotate(-gape-2*Sin(beat)-charge*30-flinch*11,0,0);
+            if(mobileV2)
+            {
+                // Both pivots live in Neck space. Track the opening between the
+                // teeth from the original muzzle each frame, including on release.
+                var hinge=jaw.bone.localPosition;
+                var lower=hinge+jaw.bone.localRotation*(breathRest-hinge);
+                mouth.localPosition=Vector3.Lerp(breathRest,lower,.45f);
+            }
             float sweep=time*wingSpeed*.46f;
             tail.Rotate(9*Cos(sweep),tailSweep*Sin(sweep*.8f),.67f*tailSweep*Cos(sweep));
             if (openEyes == Vector3.zero) openEyes=eyes.localScale;

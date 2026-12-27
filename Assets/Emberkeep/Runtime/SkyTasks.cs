@@ -16,12 +16,14 @@ namespace Emberkeep
 #endif
         Reminders reminders;
         GildedPanel bookPanel,settingsPanel;
-        Button taskCard,reminderButton,replay,taskFight,taskReminders;
+        Button replay,taskFight,taskReminders;
         Button savedToggle,dailyToggle,festivalToggle,testToggle,systemSettings,cycle;
         TMP_Text taskTitle,taskDetail,stampTotal,taskHint,preview,clockLabel,savedLabel;
+        readonly RawImage[] steps=new RawImage[8];
         readonly RawImage[] decals=new RawImage[5], stamps=new RawImage[5];
         readonly TMP_Text[] captions=new TMP_Text[5];
         Destination selectedSave;
+        (int index,int stage) beforePreview;
         bool taskPreview,previewReplay;
         int accuracy=-1;
         float nextUpdate;
@@ -46,10 +48,6 @@ namespace Emberkeep
         void BuildTasks(Hud hud,Reminders service)
         {
             reminders=service;
-            taskCard=Link("Daily task",ShowBook,-245,-382,1004,78,26);
-            IconAt(taskCard.transform,KeeperIcon.Book,-440,1,55);
-            Type(taskCard.GetComponentInChildren<TMP_Text>(true),38,2,866,66,26);
-            reminderButton=Link("Reminders",ShowSettings,510,-382,475,78,27);
             replay=Link("Replay goal",PreviewReplay,487,-166,444,76,26);
             bookPanel=new GildedPanel(hud,"Pip's sticker book");
             settingsPanel=new GildedPanel(hud,"Reminder settings");
@@ -60,24 +58,25 @@ namespace Emberkeep
                 dim.color=C(Ink,.94f);
             }
             Line(bookPanel,"Album",302,49,Gold,true).text="PIP'S STICKER BOOK";
-            taskTitle=Line(bookPanel,"Daily challenge",220,37,Aqua,true);
-            taskDetail=Line(bookPanel,"Task progress",161,32,White);
+            taskTitle=Line(bookPanel,"Daily challenge",227,40,Aqua,true);
+            taskDetail=Line(bookPanel,"Task progress",173,34,White);
+            for(int i=0;i<steps.Length;i++)
+                steps[i]=bookPanel.Art("Progress "+(i+1),null);
             for(int i=0;i<5;i++)
             {
                 float x=(i-2)*173;
                 var decal=decals[i]=bookPanel.Art("Egg decal "+i,Resources.Load<Texture>("Emberkeep/"+DailyTask.Decal(i)+" egg"));
-                Box(decal,x,42,132,132);
+                Box(decal,x,34,126,126);
                 var label=captions[i]=bookPanel.Text("Decal "+i,Gold,true);
-                Type(label,x,-47,167,45,25);
+                Type(label,x,-49,167,45,28);
                 var mark=stamps[i]=bookPanel.Art("Stamp "+i,null);
                 KeeperIcons.Set(mark,KeeperIcon.Star);
                 Box(mark,(i-2)*65,-116,56,56);
             }
-            stampTotal=Line(bookPanel,"Stamps",-177,30,Gold,true);
-            taskHint=Line(bookPanel,"Tip",-222,24,White);
-            Option(bookPanel,"BACK",HideOverlay,-338,-302,255);
-            taskReminders=Option(bookPanel,"REMINDERS",ShowSettings,-34,-302,328);
-            taskFight=Option(bookPanel,"FIND FIGHT",FindFight,310,-302,311,true);
+            stampTotal=Line(bookPanel,"Stamps",-173,33,Gold,true);
+            taskHint=Line(bookPanel,"Tip",-220,27,White);
+            taskReminders=Option(bookPanel,"REMINDERS",ShowSettings,-174,-302,328);
+            taskFight=Option(bookPanel,"FIND FIGHT",FindFight,ShowReminders?174:0,-302,328,true);
 
             Line(settingsPanel,"Title",308,49,Gold,true).text="PIP'S REMINDERS";
             Line(settingsPanel,"Schedule",247,25,White).text="Local time   •   One at a time   •   Up to two per week";
@@ -177,10 +176,23 @@ namespace Emberkeep
             bookPanel.root.SetActive(true);
             var d=progress.Daily;
             bool unlocked=progress.Cleared>0;
-            taskTitle.text=unlocked?"TODAY   •   "+d.Name.ToUpperInvariant():"YOUR FIRST TASK";
-            taskDetail.text=unlocked?d.Summary:"Clear chapter 1 to unlock daily tasks.";
+            bool done=unlocked && d.Done;
+            taskTitle.text=!unlocked?"YOUR FIRST MISSION":done?"STAMP EARNED":"TODAY   •   "+d.Name.ToUpperInvariant();
+            taskTitle.color=C(done?Gold:Aqua);
+            taskDetail.text=unlocked?$"{DailyTask.Goal(d.kind)}    {d.count} / {d.Target}":"Clear chapter 1 to unlock daily missions.";
+            for(int i=0;i<steps.Length;i++)
+            {
+                var segment=steps[i];
+                bool visible=unlocked && i<d.Target;
+                segment.gameObject.SetActive(visible);
+                if(!visible) continue;
+                float pitch=612f/d.Target;
+                Box(segment,(i-(d.Target-1)*.5f)*pitch,127,pitch-6,16);
+                segment.color=C(i<d.count?(done?Gold:Aqua):0x415882);
+            }
             stampTotal.text=$"{d.stamps} stamp{(d.stamps==1?"":"s")}   •   "+d.Next;
-            taskHint.text="One stamp per day. Every five unlock a decal. Missed days cost nothing.";
+            taskHint.text=done?"Come back tomorrow for a new mission.":
+                "Earn one stamp a day. Every five stamps unlock a decal.";
             for(int i=0;i<5;i++)
             {
                 bool owned=d.Unlocked>i;
@@ -190,7 +202,10 @@ namespace Emberkeep
                 stamps[i].color=i<(d.stamps>0 && d.stamps%5==0?5:d.stamps%5)?Color.white:C(0x707896,.65f);
             }
             taskReminders.gameObject.SetActive(ShowReminders);
-            Caption(taskFight,unlocked?"FIND FIGHT":"CHAPTER 1");
+            Fit(taskReminders,done?0:-185,-302,348,86,30);
+            taskFight.gameObject.SetActive(!done);
+            Fit(taskFight,ShowReminders?185:0,-302,348,86,30);
+            Caption(taskFight,unlocked?"FIND FIGHT":"VIEW CHAPTER 1");
         }
 
         void HideOverlay()
@@ -200,12 +215,14 @@ namespace Emberkeep
             Refresh();
         }
 
-        internal void FindFight()
+        void FindFight()
         {
+            if(!bookPanel.root.activeSelf || !taskFight.gameObject.activeSelf) return;
             bookPanel.root.SetActive(false);
+            beforePreview=(index,stage);
             index=stage=0;
-            Switch(Tab.Chapters);
-            taskPreview=true;
+            tab=Tab.Chapters;
+            fromDaily=taskPreview=true;
             Refresh();
         }
 
@@ -220,40 +237,16 @@ namespace Emberkeep
 
         void TaskLayout()
         {
-            bool mapVisible=tab==Tab.Map && !library;
-            bool android=ShowReminders;
-            infoStrip.gameObject.SetActive(!mapVisible);
-            taskCard.gameObject.SetActive(mapVisible);
-            reminderButton.gameObject.SetActive(mapVisible && android);
             replay.gameObject.SetActive(false);
             Type(heading,-283,319,930,64,40);
             var d=progress.Daily;
-            if(mapVisible)
-            {
-                Fit(taskCard,android?-245:0,-382,android?1004:1450,78,26);
-                Type(taskCard.GetComponentInChildren<TMP_Text>(true),38,2,866,66,26);
-                string total=d.stamps==1?"1 stamp":d.stamps+" stamps";
-                Caption(taskCard,progress.Cleared==0?"STICKER BOOK   •   Clear chapter 1 for daily tasks":
-                    $"DAILY   •   {d.Summary}   •   {total}   •   {d.Next}");
-                string reminderLabel="REMINDERS";
-                if(reminders.Prefs.Any) reminderLabel+="   •   ON";
-                else if(android)
-                {
-                    var point=ReminderPlan.Checkpoint(progress,campaign,ReminderPlan.Saved(progress,campaign));
-                    var plan=reminders.Preview(point.key,false,false);
-                    if(plan!=null) reminderLabel=plan.Local.Date==DateTime.Today.AddDays(1)?"REMIND ME TOMORROW":"SET A REMINDER";
-                }
-                Caption(reminderButton,reminderLabel);
-                if(progress.Cleared>0 && progress.Cleared<SkyRoute.Count)
-                    objective.text+=$"\nSaved: Mission {progress.Next+1}   •   Stage {progress.StageIndex(progress.Next)+1}";
-            }
             if(won && progress.Cleared>0)
             {
                 Type(heading,-283,319,930,62,32,true);
                 heading.text+="\n<size=70%><color=#80FFDF>DAILY   •   "+d.Summary+"</color></size>";
             }
-            if(tab!=Tab.Chapters) return;
-            if(taskPreview && progress.Cleared>0) objective.text="DAILY TASK\n"+d.Summary;
+            if(tab!=Tab.Chapters || EscortSelected) return;
+            if(taskPreview && progress.Cleared>0) objective.text="DAILY MISSION\n"+d.Summary;
             string goal=progress.ReplayGoal(index,accuracy);
             if(previewReplay && goal!="") objective.text="ONE MORE STAR\n"+goal;
             if(!won || goal=="") return;
@@ -294,17 +287,14 @@ namespace Emberkeep
             Fit(resultGoal,w*.24f,y,w*.51f,73,25);
         }
 
-        void UpdateTasks(float width)
+        void UpdateTasks()
         {
-            if(bookPanel.root.activeSelf) bookPanel.Resize(width);
-            if(settingsPanel.root.activeSelf) settingsPanel.Resize(width);
             if(Time.unscaledTime<nextUpdate) return;
             nextUpdate=Time.unscaledTime+.5f;
             if(progress.Cleared>0 && DailyTask.Day(DateTime.Now)>progress.Daily.day)
             {
                 progress.Today(DateTime.Now,campaign.TutorialDone);
                 Refresh();
-                if(bookPanel.root.activeSelf) ShowBook();
             }
             if(settingsPanel.root.activeSelf && (reminders.Requesting || waiting || lastDate!=DateTime.Today))
                 RefreshSettings();

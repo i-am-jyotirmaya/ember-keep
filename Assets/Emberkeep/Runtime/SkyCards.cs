@@ -12,11 +12,10 @@ namespace Emberkeep
         const int CardWidth=436, CardHeight=278, RowStep=298, ViewHeight=610;
         const int Mint=0x7bffca, Slate=0x526993;
         const int Margin=(ViewHeight-RowStep-CardHeight)/2;
-        readonly Card[] cards=new Card[10];
+        readonly Card[] cards=new Card[11];
         readonly Button[] stages=new Button[3];
-        readonly TMP_Text[] balances=new TMP_Text[3],amounts=new TMP_Text[3];
+        readonly TMP_Text[] amounts=new TMP_Text[3];
         ScrollRect scroll;
-        RawImage readIcon;
         Tab lastList;
         int lastSelection=-1,lastBook=-1;
         float animationEnd;
@@ -56,11 +55,7 @@ namespace Emberkeep
 
         void MakeCards()
         {
-            balances[0]=Amount(ui.dialog,KeeperIcon.Gold,351,319,128);
-            balances[1]=Amount(ui.dialog,KeeperIcon.Ore,539,319,106);
-            balances[2]=Amount(ui.dialog,KeeperIcon.Diamond,706,319,90);
             for(int i=0;i<amounts.Length;i++) amounts[i]=Amount(ui.dialog,i==2?KeeperIcon.Diamond:(KeeperIcon)i,0,0,91);
-            readIcon=IconAt(alternate.transform,KeeperIcon.Book,-152,2,48);
             for(int i=0;i<stages.Length;i++)
             {
                 int slot=i;
@@ -116,7 +111,6 @@ namespace Emberkeep
             var r=(RectTransform)card.button.transform;
             r.SetParent(parent,false);
             r.anchorMin=r.anchorMax=new Vector2(.5f,1);
-            r.anchoredPosition=new Vector2(i%2==0?-226:226,-Margin-CardHeight/2-i/2*RowStep);
             card.border=card.button.GetComponent<RawImage>();
             card.border.texture=null;
             card.back=ImageAt(r,"Enamel",null,0,0,428,270);
@@ -137,9 +131,14 @@ namespace Emberkeep
 
         void ChooseCard(int i)
         {
-            if(tab==Tab.Chapters) { Pick(i,-1); return; }
+            if(tab==Tab.Chapters)
+            {
+                if(i==SkyRoute.EscortSlot) PickEscort();
+                else Pick(ChapterRow(i),-1);
+                return;
+            }
             if(tab==Tab.Forge) gear=i;
-            else product=i;
+            else ShopSlot=i;
             Refresh();
         }
 
@@ -151,6 +150,8 @@ namespace Emberkeep
             else
             {
                 int row=lastSelection+2*direction;
+                // The book finale is centered below the last pair of cards.
+                if(tab==Tab.Chapters && row==SkyRoute.First(Region+1)-SkyRoute.First(Region)+1) row--;
                 if(row>=0 && row<cards.Length && cards[row].button.gameObject.activeSelf)
                     ChooseCard(row);
             }
@@ -163,7 +164,7 @@ namespace Emberkeep
             var card=cards[lastSelection];
             float t=SmoothStep(0,1,1-(animationEnd-Time.unscaledTime)*4);
             if(t>=1) animationEnd=0;
-            if(tab==Tab.Chapters)
+            if(tab==Tab.Chapters && !EscortSelected)
             {
                 var uv=card.crop;
                 uv.size*=1-.04f*t;
@@ -171,6 +172,38 @@ namespace Emberkeep
                 card.painting.uvRect=uv;
             }
             else card.item.rectTransform.localScale=Vector3.one*(1+.07f*t);
+        }
+
+        // Only the gallery has an extra slot. Chapter selection, save data
+        // and story page offsets always use the original chapter numbers.
+        static int ChapterRow(int slot) => slot>SkyRoute.EscortSlot?slot-1:slot;
+        static int ChapterSlot(int row) => row>=SkyRoute.EscortSlot?row+1:row;
+
+        // Keep the same card pool and hit targets when the gallery changes
+        // between four rows of portraits, two rows of gear and one of extras.
+        static void LayoutCard(Card card,int width,int height,bool skin)
+        {
+            bool tall=height>CardHeight;
+            var rect=(RectTransform)card.button.transform;
+            rect.sizeDelta=new Vector2(width,height);
+            Box(card.back,0,0,width-8,height-8);
+            card.painting.gameObject.SetActive(!skin);
+            Box(card.painting,0,28,width-12,height-68);
+            if(skin)
+            {
+                Box(card.item,-144,0,116,116);
+                Box(card.glow,-140,0,168,122);
+                Box(card.badge,180,0,44,44);
+                Type(card.name,45,22,242,46,31);
+                Type(card.price,45,-24,242,45,26);
+                card.name.alignment=card.price.alignment=TextAlignmentOptions.Left;
+                return;
+            }
+            int size=tall?254:154;
+            Box(card.item,0,tall?62:45,size,size);
+            Box(card.glow,0,38,width-56,tall?396:230);
+            Box(card.badge,width/2-38,height/2-37,50,50);
+            Type(card.price,0,34-height/2,388,45,30);
         }
 
         // Only scroll to a new selection. A price or delivery refresh must not
@@ -183,16 +216,24 @@ namespace Emberkeep
             foreach(var button in stages) button.gameObject.SetActive(false);
             if(!visible) { lastSelection=-1; return; }
             int first=SkyRoute.First(Region);
-            int count=chapters?SkyRoute.First(Region+1)-first:tab==Tab.Shop?store.OfferCount:SkyProgress.Equipment.Length;
-            int selected=chapters?index-first:tab==Tab.Shop?product:gear;
+            int count=chapters?SkyRoute.First(Region+1)-first+1:tab==Tab.Shop?ShopCount:SkyProgress.Equipment.Length;
+            int selected=chapters?(EscortSelected?SkyRoute.EscortSlot:ChapterSlot(index-first)):tab==Tab.Shop?ShopSlot:gear;
             bool newList=lastList!=tab || lastBook!=Region;
-            float height=2*Margin+CardHeight+((count-1)/2)*RowStep;
+            bool skins=tab==Tab.Shop && group==ShopGroup.Skins;
+            bool extras=tab==Tab.Shop && group==ShopGroup.Extras;
+            // All Shop tabs fit without a scrollbar. Use both columns for
+            // Keeper Pass when ad removal is unavailable on this account.
+            scroll.viewport.anchoredPosition=tab==Tab.Shop?Vector2.zero:new Vector2(-13,0);
+            int width=extras && count==1?888:CardWidth;
+            int tile=skins?132:extras?ViewHeight-2*Margin:CardHeight;
+            int pitch=skins?148:RowStep;
+            float height=2*Margin+tile+((count-1)/2)*pitch;
             scroll.content.sizeDelta=new Vector2(0,height);
             if(newList || selected!=lastSelection)
             {
                 scroll.StopMovement();
-                float top=selected/2*RowStep;
-                float bottom=top+CardHeight+2*Margin;
+                float top=selected/2*pitch;
+                float bottom=top+tile+2*Margin;
                 float offset=newList?0:scroll.content.anchoredPosition.y;
                 scroll.content.anchoredPosition=new Vector2(0,Clamp(offset,bottom-ViewHeight,top));
                 animationEnd=Time.unscaledTime+.25f;
@@ -207,16 +248,23 @@ namespace Emberkeep
                 card.button.gameObject.SetActive(i<count);
                 if(i>=count) continue;
                 bool active=selected==i;
+                bool escort=chapters && i==SkyRoute.EscortSlot;
+                var rect=(RectTransform)card.button.transform;
+                if(rect.sizeDelta.x!=width || rect.sizeDelta.y!=tile) LayoutCard(card,width,tile,skins);
+                rect.anchoredPosition=new Vector2(count==1 || chapters && i==count-1?0:i%2==0?-226:226,
+                    -Margin-tile/2-i/2*pitch);
                 if(!active) card.item.rectTransform.localScale=Vector3.one;
                 card.border.color=C(active?Gold:Slate);
                 card.back.color=C(active?0x14516a:0x182646);
-                card.item.gameObject.SetActive(!chapters);
-                card.glow.gameObject.SetActive(!chapters);
-                card.tag.gameObject.SetActive(chapters);
+                card.item.gameObject.SetActive(!chapters || escort);
+                card.glow.gameObject.SetActive(!chapters || escort);
+                card.tag.gameObject.SetActive(chapters && !escort);
                 card.price.gameObject.SetActive(tab==Tab.Shop);
                 card.name.color=C(active?Gold:White);
-                if(chapters) ChapterTile(card,i,first+i,newList);
-                else ItemTile(card,i);
+                if(escort) EscortTile(card);
+                else if(chapters) ChapterTile(card,ChapterRow(i),first+ChapterRow(i),newList);
+                else if(skins) SkinTile(card,i);
+                else ItemTile(card,tab==Tab.Shop?(int)OfferAt(i):i);
             }
         }
 
@@ -249,6 +297,24 @@ namespace Emberkeep
             }
         }
 
+        void EscortTile(Card card)
+        {
+            var goals=progress.EscortGoals(Region);
+            bool locked=!progress.CanEscort(Region);
+            card.button.name="Flock escort Button";
+            int row=Region/3,col=row==1?2-Region%3:Region%3;
+            card.painting.texture=atlas;
+            card.painting.uvRect=new Rect(col/3f+.004f,row/3f+.004f,1f/3-.008f,1f/3-.008f);
+            card.painting.color=C(locked?0x526290:0x92add7);
+            card.glow.color=C(Gold,.85f);
+            KeeperIcons.Set(card.item,KeeperIcon.Hen);
+            Type(card.name,-56,-104,286,56,32);
+            card.name.alignment=TextAlignmentOptions.Left;
+            card.name.text="Flock escort";
+            Badge(card,goals!=StarGoal.None,locked);
+            Stars(card,progress.EscortStars(Region),3,143,goals);
+        }
+
         void ChapterTile(Card card,int i,int id,bool load)
         {
             var mission=SkyRoute.All[id];
@@ -260,12 +326,13 @@ namespace Emberkeep
                 leaf.Paint(card.painting,424f/210);
                 card.crop=card.painting.uvRect;
             }
-            if(id!=index || load || animationEnd>0) card.painting.uvRect=card.crop;
-            card.painting.color=locked && id!=index?C(0x99a5c4):Color.white;
+            bool selected=!EscortSelected && id==index;
+            if(!selected || load || animationEnd>0) card.painting.uvRect=card.crop;
+            card.painting.color=locked && !selected?C(0x99a5c4):Color.white;
             card.number.text=(i+1).ToString("D2");
             card.number.fontSizeMax=26;
             card.tag.color=C(mission.boss?0x982d48:Ink,.95f);
-            Type(card.name,-57,-105,278,47,29);
+            Type(card.name,-56,-104,286,56,32);
             card.name.alignment=TextAlignmentOptions.Left;
             card.name.text=mission.title;
             Badge(card,id<progress.Cleared,locked);
@@ -279,9 +346,18 @@ namespace Emberkeep
             int hue=i switch {0=>0xf47735,1=>0x348fff,2=>0xdf5982,3=>0xe59b42,4=>0x39c1ac,_=>0x9058fc};
             card.glow.color=C(hue,.85f);
             card.painting.texture=atlas;
-            card.painting.uvRect=new Rect((i%3)*.333f+.02f,(i/3)*.333f+.05f,.29f,.23f);
+            var crop=new Rect((i%3)*.333f+.02f,(i/3)*.333f+.05f,.29f,.23f);
+            if(!forge && group==ShopGroup.Extras)
+            {
+                // Preserve the island's proportions on the taller cards.
+                var size=card.painting.rectTransform.sizeDelta;
+                float ratio=size.x*atlas.height/(size.y*atlas.width);
+                float w=Min(.29f,.29f*ratio),h=w/ratio;
+                crop=new Rect((i%3+.5f)/3-w*.5f,(i/3+.5f)/3-h*.5f,w,h);
+            }
+            card.painting.uvRect=crop;
             card.painting.color=C(0x525b82);
-            Type(card.name,0,-53,400,46,33);
+            Type(card.name,0,86-((RectTransform)card.button.transform).sizeDelta.y/2,400,46,33);
             if(forge)
             {
                 var slot=(Gear)i;
@@ -289,7 +365,7 @@ namespace Emberkeep
                 KeeperIcons.Set(card.item,KeeperIcon.Mortar+i);
                 card.name.text=SkyProgress.Equipment[i];
                 Badge(card,rank>0,progress.Cleared<progress.Required(slot));
-                if(progress.CanCraft(slot))
+                if(store.CanForge(slot))
                 {
                     card.tag.gameObject.SetActive(true);
                     card.tag.color=C(0x007d6c);
@@ -326,8 +402,8 @@ namespace Emberkeep
                 var b=stages[s];
                 b.gameObject.SetActive(true);
                 b.name=$"Chapter {chapter} Stage {s+1} Button";
-                float pitch=count==2?195:157;
-                Fit(b,487+(s-(count-1)*.5f)*pitch,113,pitch-6,64,24);
+                float pitch=count==2?220:159;
+                Fit(b,487+(s-(count-1)*.5f)*pitch,112,pitch-6,80,28);
                 bool locked=!Unlocked || s>progress.Furthest(index);
                 b.interactable=!locked;
                 SelectLevel(b,"Stage "+(s+1),s==stage,locked,StageCleared(index,s),true);

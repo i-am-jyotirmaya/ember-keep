@@ -97,7 +97,7 @@ Inventory is the set of ads that can actually be served. For each market and dem
 
 ## Try the game in the offline simulator
 
-Select **18 or over** on a fresh test profile. Choose **Decline both** to test the contextual path. Open **Privacy** on the title screen to review or change choices. Use a separate fresh test profile for each protected age choice. Clearing app data erases local game progress.
+Select **18 or over** on a fresh test profile. Choose **Decline both** to test the contextual path. Open **Play → Menu → Privacy** to review or change choices. Use a separate fresh test profile for each protected age choice. Clearing app data erases local game progress.
 
 | First choice in a duel | Revive 1 | Revive 2 | Revive 3 | Revive 4 |
 |---|---:|---:|---:|---:|
@@ -112,7 +112,8 @@ Automatic ads occur only when leaving a completed chapter via a campaign forge u
 
 ## Privacy and eligibility
 
-- The neutral screen asks for an age group. Under 18 and Prefer not to say are protected. The game collects no birthday. Only the group, consent, sale/sharing choice, policy revision and timestamp are saved for ad privacy in local PlayerPrefs. Adult age is reconfirmed on launch for shared devices. Protected choices remain restricted until expiry or a policy change. Invalid records, clock rollback, an updated `privacyRevision` or 180 days invalidate a choice. Test choices and live choices use separate keys.
+- The neutral screen asks for an age group once per valid local choice. Under 18 and Prefer not to say save immediately and remain protected. Adults finish the privacy questions or choose **Decline Both** to save. Leaving before completion brings the age screen back on the next launch.
+- The game collects no birthday. Local PlayerPrefs store the group, consent, sale/sharing choice, policy revision and timestamp. Relaunching reuses a completed choice, including an adult choice on a shared device, without renewing its timestamp. Missing or invalid records, a clock earlier than the save, a changed `privacyRevision` or an age of 180 days require a new choice. Test and live settings use separate keys.
 - Adults can decline or allow personalized advertising, opt out of sale/sharing separately and decline both in one step. The game applies both controls worldwide. Personalization requires consent and no opt-out. Other adults require verified contextual delivery, otherwise ads stay off. **Restrict Ads** switches to protected status. Changing settings after SDK startup drops ad objects, applies restrictive signals and stops ads for the session. Restart to use the new settings. There is no in-process SDK restart.
 - [AdPrivacy.cs](../Assets/Emberkeep/Runtime/AdPrivacy.cs) applies device ID opt-out for everyone, child-directed metadata, Families metadata, COPPA, GDPR consent and CCPA opt-out before LevelPlay initialization. [AndroidAdPrivacy.cs](../Assets/Emberkeep/Editor/AndroidAdPrivacy.cs) removes AD_ID, AdServices permissions and known ad startup hooks. Keep LevelPlay automatic initialization, AD_ID declaration, integration helper and adapter debugging off. See [Unity privacy settings](https://docs.unity.com/en-us/grow/levelplay/sdk/unity/regulation-advanced-settings) and [child-directed configuration](https://docs.unity.com/en-us/grow/levelplay/platform/legal-resources/children-child-directed-apps).
 - Children and unknown ages currently get **no ad SDK initialization and no ads**. Their only possible future placement is a dedicated, age-appropriate contextual chapter break. No rewarded, adult or non-skippable fallback is allowed. The game does not infer jurisdiction from IP or GPS. Approval must cover every market in that build. If eligibility varies, restrict distribution or keep the feature disabled.

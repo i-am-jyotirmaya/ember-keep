@@ -77,9 +77,9 @@ namespace Emberkeep
             palette=new Palette(region,opposite);
             string name=SkyRoute.Islands[region]+(boss?" guardian":" flight");
             var form=new Anatomy(palette,region,boss,rig.species);
-            // The leaf veins and living branches are part of Bramble's silhouette.
-            // Its foliage takes the island dye and the guardian still wears its seal.
-            if(!rig.botanicalV2)
+            // The V2 rigs keep their authored wings and tails. Island dye,
+            // animated crests and guardian seals still follow the encounter.
+            if(!rig.botanicalV2 && !rig.mobileV2)
             {
                 form.Wing();
                 skin[0].sharedMesh=form.Bake(name+" · left wing",true);

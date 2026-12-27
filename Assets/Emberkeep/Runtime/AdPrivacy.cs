@@ -124,7 +124,7 @@ namespace Emberkeep
             sdk.OptOut(family || choice.doNotSell || access==AdAccess.Off || access==AdAccess.GameplayTest);
         }
 
-#if UNITY_EDITOR || DEBUG
+#if UNITY_EDITOR || DEBUG || EMBERKEEP_CHECK
         internal static bool CanTest(PrivacyChoice choice,AdSettings settings,long now,bool android,bool development)
             => android && development && settings.mode=="LevelPlayTest" && !settings.releaseVerified &&
                !settings.privacyVerified && !settings.sdkVerified && choice?.age==Audience.Adult &&

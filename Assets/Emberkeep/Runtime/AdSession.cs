@@ -43,7 +43,7 @@ namespace Emberkeep
         internal bool Ready => !Blocking && access!=AdAccess.Off && rewarded?.Ready==true;
         string Key => prefix+"privacy";
 
-        internal AdSession(Hud hud,KeeperStore store,SkyProgress progress)
+        internal AdSession(Hud hud,KeeperStore store,SkyProgress progress,Action click)
         {
             this.store=store;
             this.progress=progress;
@@ -53,7 +53,7 @@ namespace Emberkeep
             settings??=new AdSettings();
             bool local=settings.mode=="LocalTest";
             editorMocks=Application.isEditor && settings.mode=="EditorMock";
-            panel=new AdPanel(hud,local);
+            panel=new AdPanel(hud,local,click);
             prefix=settings.GameplayTest?"emberkeep.gameplaytest.":settings.mode=="LevelPlayTest"?"emberkeep.suite.":local || editorMocks?"emberkeep.testads.":"emberkeep.ads.";
         }
 
@@ -63,12 +63,8 @@ namespace Emberkeep
 
         void SelectAge(Audience age)
         {
-            if(age==Audience.Adult)
-            {
-                var prior=PrivacyChoice.Read(PlayerPrefs.GetString(Key,""),settings.privacyRevision,AdPrivacy.Now);
-                if(prior?.age==Audience.Adult) { choice=prior; Initialize(); }
-                else panel.Consent(null,settings,SaveAdult);
-            }
+            // An adult choice is complete only after the privacy questions.
+            if(age==Audience.Adult) panel.Consent(null,settings,SaveAdult);
             else Save(age,false,true);
         }
 
@@ -225,10 +221,9 @@ namespace Emberkeep
             if(pending)
             {
                 pending=false;
-                // Do not assume the last adult is still holding a shared device.
-                var saved=PrivacyChoice.Read(PlayerPrefs.GetString(Key,""),settings.privacyRevision,AdPrivacy.Now);
-                if(saved!=null && saved.age!=Audience.Adult) { choice=saved; Initialize(); }
-                else panel.Ask(SelectAge);
+                choice=PrivacyChoice.Read(PlayerPrefs.GetString(Key,""),settings.privacyRevision,AdPrivacy.Now);
+                if(choice==null) panel.Ask(SelectAge);
+                else Initialize();
             }
             panel.Tick(width);
             if(!started || Blocking) return;

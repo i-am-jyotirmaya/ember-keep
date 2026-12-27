@@ -12,33 +12,37 @@ namespace Emberkeep
     // and reflection outcomes as combat, regardless of input device.
     internal sealed class Practice
     {
-        internal enum Step { Move, Catch, Aim, Watch, Reflect, Return, Ready }
+        internal enum Step { Move, Catch, Aim, Watch, Reflect, Return, Ready, Dialogue }
         internal Step Lesson { get; private set; }
+        internal bool CanFinishManually => Lesson!=Step.Dialogue && (!rescue || Lesson!=Step.Ready);
+        internal bool AutoFinish => rescue && Lesson==Step.Ready && timer<=0;
+        const float ReactionSeconds=1.2f;
+        const float GuidanceShade=.18f;
+        static readonly int ShadeAspect=Shader.PropertyToID("_Aspect");
+        static readonly int PrimaryFocus=Shader.PropertyToID("_PrimaryFocus");
+        static readonly int SecondaryFocus=Shader.PropertyToID("_SecondaryFocus");
         float timer;
+        float shadeOpacity;
         readonly Hud hud;
         readonly RectTransform panel;
+        readonly RawImage shade;
+        readonly Material shadeMaterial;
         readonly TMP_Text title,tip;
-        readonly Button action,guide,done;
-        readonly TMP_Text play;
-        readonly RectTransform playIcon;
-        readonly Vector2 iconHome;
+        readonly Button action,acknowledge,guide,done;
         int last=-1;
         bool replay,rescue;
 
         internal Practice(Hud hud,Action<Choice> send)
         {
             this.hud=hud;
-            var playButton=hud.startGroup.Find("PLAY Button");
-            play=playButton.GetComponentInChildren<TMP_Text>(true);
-            playIcon=(RectTransform)playButton.Find("Icon");
-            iconHome=playIcon.anchoredPosition;
             var source=hud.panels[(int)ScreenPanel.Guide].transform.Find("Dialog");
             var battle=hud.panels[(int)ScreenPanel.Battle].transform;
-            var navy=hud.panels[(int)ScreenPanel.Pause].transform.Find("Dialog/HOW TO PLAY Button").GetComponent<Button>();
+            var pause=hud.panels[(int)ScreenPanel.Pause].transform.Find("Dialog");
+            var navy=pause.Find("HOW TO PLAY Button").GetComponent<Button>();
             done=source.Find("GOT IT Button").GetComponent<Button>();
-            Button Link(Transform parent,string name,Choice choice)
+            Button Link(Transform parent,string name,Choice choice,Button template=null)
             {
-                var link=Instantiate(navy,parent,false);
+                var link=Instantiate(template?template:navy,parent,false);
                 link.name=name;
                 link.navigation=new Navigation {mode=Navigation.Mode.None};
                 link.onClick=new Button.ButtonClickedEvent();
@@ -48,6 +52,24 @@ namespace Emberkeep
             }
             guide=Link(source,"PRACTICE",Choice.Practice);
             Fit(guide,-158,-282,298,90,33);
+            var shader=Resources.Load<Shader>("Emberkeep/PracticeShade");
+            if(shader)
+            {
+                var layer=new GameObject("Practice guidance shade",typeof(RectTransform),typeof(RawImage));
+                layer.layer=battle.gameObject.layer;
+                shade=layer.GetComponent<RawImage>();
+                shadeMaterial=new Material(shader);
+                hud.destroyCancellationToken.Register(()=>Destroy(shadeMaterial));
+                shade.material=shadeMaterial;
+                shade.raycastTarget=false;
+                shade.maskable=false;
+                var rect=shade.rectTransform;
+                rect.SetParent(battle,false);
+                rect.anchorMin=Vector2.zero;
+                rect.anchorMax=Vector2.one;
+                rect.offsetMin=rect.offsetMax=Vector2.zero;
+                shade.enabled=false;
+            }
             panel=(RectTransform)Instantiate(source.Find("Frame"),battle,false);
             panel.name="Pip's training";
             Box(panel,0,0,808,116);
@@ -59,18 +81,13 @@ namespace Emberkeep
             tip.color=Inlay.C(Inlay.White);
             action=Link(panel,"SKIP",Choice.FinishPractice);
             Fit(action,306,0,150,76,27);
+            acknowledge=Link(panel,"OK",Choice.AcknowledgePractice,pause.Find("RESUME Button").GetComponent<Button>());
+            Fit(acknowledge,306,0,150,76,32);
             panel.gameObject.SetActive(false);
         }
 
-        internal void Menu(bool resume,bool canReplay)
+        internal void Menu(bool canReplay)
         {
-            string label=resume?"CONTINUE":"PLAY";
-            if(play.text!=label)
-            {
-                play.text=label;
-                play.fontSize=resume?44:57;
-                playIcon.anchoredPosition=iconHome+Vector2.left*(resume?27:0);
-            }
             if(guide.gameObject.activeSelf!=canReplay)
             {
                 guide.gameObject.SetActive(canReplay);
@@ -83,8 +100,14 @@ namespace Emberkeep
             this.replay=replay;
             this.rescue=rescue;
             last=-1;
-            Lesson=rescue?Step.Watch:Step.Move;
+            shadeOpacity=0;
+            Lesson=rescue?Step.Dialogue:Step.Move;
             timer=0;
+        }
+
+        internal void Acknowledge()
+        {
+            if(Lesson==Step.Dialogue) Lesson=Step.Watch;
         }
 
         internal bool Over(Vector2 point) => panel.gameObject.activeInHierarchy &&
@@ -94,6 +117,25 @@ namespace Emberkeep
         // A premature press cannot put a first-time player on cooldown.
         internal bool Prepare(Siege g,ref Orders orders,float dt)
         {
+            if(Lesson==Step.Dialogue)
+            {
+                // Let Cinder arrive while Pip speaks. The attack and player
+                // controls wait for the acknowledgement.
+                orders=default;
+                return g.Phase==Phase.Arrival;
+            }
+            if(rescue && g.ShotsHit>0)
+            {
+                if(Lesson!=Step.Ready)
+                {
+                    Lesson=Step.Ready;
+                    timer=ReactionSeconds;
+                }
+                else timer-=dt;
+                orders=default;
+                return true;
+            }
+
             // In the study, reverse the rehearsal. Stage only the perch.
             // Cinder targets Pip and the regular simulation resolves the rescue.
             if(rescue && g.Returns==0)
@@ -104,7 +146,6 @@ namespace Emberkeep
             else if(rescue && g.Pickups==0 && g.Shots.Count>0) Lesson=Step.Return;
             else if(g.Pickups==0) Lesson=g.Nearby!=null?Step.Catch:Step.Move;
             else if(g.ShotsHit==0) Lesson=Step.Aim;
-            else if(rescue) Lesson=Step.Ready;
             else if(Lesson==Step.Aim)
             {
                 Lesson=Step.Watch;
@@ -134,20 +175,26 @@ namespace Emberkeep
         {
             bool show=g!=null && g.Practice;
             if(panel.gameObject.activeSelf!=show) panel.gameObject.SetActive(show);
+            RenderShade(show && rescue && panel.gameObject.activeInHierarchy?g:null,width,touch);
             if(!show) return;
-            float inset=Max(Screen.safeArea.xMin,Screen.width-Screen.safeArea.xMax)*900/Max(1,Screen.height);
-            float scale=Min(1,(width-2*inset)*.57f/808);
+            var safe=Screen.safeArea;
+            bool dialogue=Lesson==Step.Dialogue;
+            bool reaction=rescue && Lesson==Step.Ready;
+            bool speaks=dialogue || reaction;
+            float unit=900f/Max(1,Screen.height);
+            float inset=Max(safe.xMin,Screen.width-safe.xMax)*unit;
+            float scale=Min(1,(width-2*inset)*(speaks?.88f:.57f)/808);
             panel.localScale=Vector3.one*scale;
-            float top=Max(0,Screen.height-Screen.safeArea.yMax)*900/Max(1,Screen.height);
-            float y=top+12+58*scale;
-            panel.anchoredPosition=new Vector2(0,450-y);
+            float top=(Screen.height-safe.yMax)*unit;
+            float y=speaks?-450+safe.yMin*unit+24+58*scale:450-top-12-58*scale;
+            panel.anchoredPosition=new Vector2(0,y);
             int key=(int)Lesson*32+(touch?1:0)+(pad?2:0)+(hud.Menu.KeysJL?4:0)+
                 (hud.Menu.SwapSticks?8:0)+(g.ShotsFired>0?16:0);
             if(last==key) return;
             last=key;
             string move=touch?"Hold an arrow":pad?(hud.Menu.SwapSticks?"Use the right stick":"Use the left stick"):
                 hud.Menu.KeysJL?"Use J or L":"Use A or D";
-            string aim=touch?"Tap Cinder’s chest":pad?(hud.Menu.SwapSticks?"Aim with L and fire with RT":"Aim with R and fire with RT"):"Click Cinder’s chest";
+            string aim=pad && !touch?(hud.Menu.SwapSticks?"Aim with L and release RT":"Aim with R and release RT"):"Drag to aim and release to fire";
             var line=Lesson switch {
                 Step.Move=>("1 / 4    MOVE TO A HEN",move+" to roll beside a hen."),
                 Step.Catch=>("2 / 4    CATCH A HEN",touch?"Tap the net for three eggs.":"Press "+hud.Menu.PickupKey+" to collect three eggs."),
@@ -158,17 +205,86 @@ namespace Emberkeep
                 _=>("TRAINING COMPLETE","Dodge while the shield recharges for "+Siege.ReflectSeconds+" seconds.")
             };
             if(rescue) line=Lesson switch {
-                Step.Watch=>("PIP   “Cinder, why are you attacking us?”","Watch the fireball. Marigold is in its path!"),
+                Step.Dialogue=>("PIP","“Cinder, why are you attacking us?”"),
+                Step.Watch=>("SAVE MARIGOLD","Watch the fireball. Marigold is in its path!"),
                 Step.Reflect=>("SAVE MARIGOLD!",touch?"Tap the shield to send the fireball back.":"Press "+hud.Menu.GuardKey+" to send the fireball back."),
                 Step.Return=>("HEN SAVED!","Cinder’s own fire flies back at him."),
                 Step.Move=>("FIND A HEN",move+" to roll beside a hen."),
                 Step.Catch=>("HEN SAVED!",touch?"Tap the net for three eggs.":"Press "+hud.Menu.PickupKey+" for three eggs."),
                 Step.Aim=>("BREAK THE SPELL","Stop moving. "+aim+"."),
-                _=>("PIP   “That’s my friend up there!”","What happened to Cinder earlier tonight?")
+                _=>("PIP","“Cinder… what happened to you?”")
             };
+            float textX=reaction?0:-82;
+            float textWidth=reaction?745:592;
+            Type(title,textX,22,textWidth,42,31);
+            Type(tip,textX,-20,textWidth,48,speaks?36:27);
             title.text=line.Item1;
             tip.text=line.Item2;
-            Caption(action,Lesson==Step.Ready?(replay?"DONE":rescue?"STORY":"PLAY"):"SKIP");
+            acknowledge.gameObject.SetActive(dialogue);
+            action.gameObject.SetActive(CanFinishManually);
+            if(CanFinishManually) Caption(action,Lesson==Step.Ready?(replay?"DONE":"PLAY"):"SKIP");
+        }
+
+        void RenderShade(Siege g,float width,bool touch)
+        {
+            if(!shade) return;
+            if(g==null || width<=0)
+            {
+                shadeOpacity=0;
+                shade.enabled=false;
+                return;
+            }
+
+            bool guiding=Lesson is Step.Dialogue or Step.Reflect or Step.Catch or Step.Aim or Step.Move;
+            shadeOpacity=MoveTowards(shadeOpacity,guiding?GuidanceShade:0,Time.unscaledDeltaTime*1.5f);
+            shade.enabled=shadeOpacity>0;
+            if(!shade.enabled) return;
+            shade.color=new Color(0,0,0,shadeOpacity);
+            shadeMaterial.SetFloat(ShadeAspect,width/900);
+            // The prompt is above the shade. Cut soft windows in the shade for
+            // the thing to act on and its touch control, using HUD coordinates.
+            Vector4 Focus(float x,float y,float radius) => new(x/width,1-y/900,radius/900,0);
+            Vector4 primary=default,secondary=default;
+            switch(Lesson)
+            {
+                case Step.Reflect:
+                    float henLane=g.ScreenPlayer;
+                    foreach(var shot in g.Shots)
+                    {
+                        if(shot.spell!=Spell.Fire || !g.InGuardLane(shot)) continue;
+                        if(g.ThreatenedHen(shot) is Chicken hen) henLane=hen.x-g.Scroll;
+                        break;
+                    }
+                    primary=Focus(henLane*width,780,136);
+                    if(touch)
+                    {
+                        var point=hud.lens.WorldToViewportPoint(hud.shieldGroup.position);
+                        secondary=new Vector4(point.x,point.y,106*hud.shieldGroup.localScale.x/900,0);
+                    }
+                    break;
+                case Step.Catch:
+                    if(g.Nearby is Chicken nearby) primary=Focus((nearby.x-g.Scroll)*width,810,110);
+                    if(touch)
+                    {
+                        var pickup=hud.PickupPad(width);
+                        secondary=Focus(pickup.center.x,pickup.center.y,pickup.diameter*.98f);
+                    }
+                    break;
+                case Step.Aim:
+                    primary=Focus(g.Belly.x*width,g.Belly.y-24,146);
+                    break;
+                case Step.Move:
+                    primary=Focus(g.ScreenPlayer*width,805,172);
+                    if(touch)
+                    {
+                        var pads=hud.Pads(width);
+                        var midpoint=(pads.left+pads.right)*.5f;
+                        secondary=Focus(midpoint.x,midpoint.y,pads.diameter*1.54f);
+                    }
+                    break;
+            }
+            shadeMaterial.SetVector(PrimaryFocus,primary);
+            shadeMaterial.SetVector(SecondaryFocus,secondary);
         }
 
         internal void Highlight(Siege g,Inlay ink,float width,float time,bool touch)

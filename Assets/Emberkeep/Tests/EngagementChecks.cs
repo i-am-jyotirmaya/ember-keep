@@ -72,6 +72,19 @@ namespace Emberkeep
 
             var d1=Next();
             Expect(d1.target==Destination.Daily && d1.Local==date.AddDays(1),"Daily time");
+            // Delivery may cross midnight or arrive after the player finished.
+            var recipient=new SkyProgress(book,"{\"cleared\":8}");
+            recipient.Today(d1.Local);
+            Expect(d1.Resolve(d1.Local,recipient,save,calendar)==Destination.Daily,"Live daily reminder missed the book");
+            var mission=recipient.Daily;
+            for(int i=0;i<=mission.Target;i++) recipient.CountTask(mission.kind,mission.day);
+            Expect(mission.Done && mission.stamps==1 && d1.Resolve(d1.Local,recipient,save,calendar)==Destination.Map,
+                "Completed mission reopened or stamped twice");
+            var tomorrow=d1.Local.AddDays(1);
+            recipient.Today(tomorrow);
+            recipient.CountTask(mission.kind,d1.day);
+            Expect(!mission.Done && mission.count==0 && mission.stamps==1 &&
+                d1.Resolve(tomorrow,recipient,save,calendar)==Destination.Map,"Old fight or reminder crossed midnight");
             var festival=Next("",false,true);
             Expect(festival.target==Destination.Festival && festival.day==d1.day,"Season opening");
             Expect(Next("",false,false)==null,"Default off");

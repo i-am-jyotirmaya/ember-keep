@@ -4,9 +4,10 @@ namespace Emberkeep
 {
     public sealed class Soundtrack : MonoBehaviour
     {
+        internal const string Muted="emberkeep.muted";
         public AudioSource music, sfx;
         public AudioClip[] samples;
-        enum Piece { Cloudstep, PaperWings, SilverInk, Windward, CinderRush, NightCurrent, Chainbreaker, LastEclipse }
+        enum Piece { Cloudstep, PaperWings, SilverInk, Windward, CinderRush, NightCurrent, Chainbreaker, LastEclipse, FirstFlight, SkyGallop }
         Piece piece;
         AudioSource outgoing, ambience;
         AudioClip title, paper;
@@ -25,7 +26,7 @@ namespace Emberkeep
         Voice flock;
         AudioClip flutter;
         AudioClip diamond, revive, bell, daybreak, chorus, sixth;
-        static AudioClip Load(string name)
+        internal static AudioClip Load(string name)
         {
             var clip=Resources.Load<AudioClip>("Emberkeep/Audio/"+name);
             Prepare(clip);
@@ -104,6 +105,9 @@ namespace Emberkeep
             }
             if(m.trial is Trial.Vents or Trial.Surge) return Piece.CinderRush;
             if(m.trial is Trial.Eclipse or Trial.Tide) return Piece.NightCurrent;
+            if(!m.watch && m.region==0) return m.number switch {
+                1 or 2=>Piece.FirstFlight, 3 or 4 or 5=>Piece.SkyGallop, _=>Piece.CinderRush
+            };
             return ((m.number+m.region+(int)m.fight.first)%3) switch {
                 0=>Piece.Windward, 1=>Piece.CinderRush, _=>Piece.NightCurrent
             };
@@ -128,9 +132,9 @@ namespace Emberkeep
             }
             if(!started && music.clip!=null && music.clip.loadState==AudioDataLoadState.Loaded)
             {
-                // All the new pieces have four equal phrases. Vary the entry
-                // by mission so retries and short fights hear more of a score.
-                if(entry>0) music.timeSamples=music.clip.samples/4*(entry%4);
+                // Only the original scores have four equal phrase boundaries.
+                if(entry>0 && piece is not (Piece.FirstFlight or Piece.SkyGallop))
+                    music.timeSamples=music.clip.samples/4*(entry%4);
                 music.Play();
                 started=true;
             }
@@ -186,6 +190,7 @@ namespace Emberkeep
                     break;
                 case Page.Atlas:
                 case Page.Checkpoint:
+                case Page.Report:
                 case Page.Upgrade:
                     Score(Piece.PaperWings,.54f,dt,0);
                     break;
@@ -197,6 +202,7 @@ namespace Emberkeep
                 case Page.Result:
                     Score(piece,0,dt,0);
                     break;
+                case Page.Settings:
                 case Page.Pause:
                 case Page.Guide:
                     Score(piece,.23f,dt,0);
@@ -247,7 +253,7 @@ namespace Emberkeep
             var clip=cue switch { Cue.Diamond=>diamond,Cue.Revive=>revive,
                 Cue.Chorus=>chorus,Cue.Sixth=>sixth,
                 Cue.Bell=>bell,Cue.Daybreak=>daybreak,_=>samples[(int)cue] };
-            float gain=cue switch { Cue.Damage=>.29f,Cue.Diamond=>.24f,Cue.Revive=>.42f,Cue.Bell or Cue.Daybreak or Cue.Chorus or Cue.Sixth=>.44f,Cue.Launch=>.61f,Cue.Splat=>.79f,Cue.Strike=>.16f,Cue.Warn=>.30f,Cue.Flame=>.52f,_=>.55f };
+            float gain=cue switch { Cue.Damage=>.29f,Cue.Diamond=>.24f,Cue.Revive=>.42f,Cue.Bell or Cue.Daybreak or Cue.Chorus or Cue.Sixth=>.44f,Cue.Launch=>.61f,Cue.Splat=>.52f,Cue.Strike=>.16f,Cue.Warn=>.30f,Cue.Flame=>.52f,_=>.55f };
             if(Enabled && clip!=null && clip.loadState==AudioDataLoadState.Loaded) sfx.PlayOneShot(clip,gain);
         }
     }

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emberkeep · Dragon V2 concepts</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f5efdf;--quiet:#abbcc5;--line:#34434b;--accent:#ddc28c}
+body{margin:0;background:#10191e;color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main,nav,header{width:min(92%,1340px);margin:auto}
+header{padding:40px 0 22px}
+h1,h2{font:normal clamp(2.3rem,5vw,4.3rem)/1.1 Georgia,serif;letter-spacing:-.035em;margin:.1em 0 .2em}
+h2{font-size:clamp(2rem,3.8vw,3.25rem)}
+h3{font-size:1.04rem;margin:0}
+p{margin:.45em 0;color:#ced9dc;max-width:80ch}
+a{color:inherit;text-underline-offset:4px;text-decoration-color:#6a7678}
+a:hover,a:focus-visible{color:white;text-decoration-color:currentColor}
+nav{display:flex;align-items:center;gap:1.4em;flex-wrap:wrap;font-size:.93rem;padding:12px 0}
+.bar{position:sticky;top:0;background:#10191ef7;z-index:1;border-block:1px solid var(--line)}
+nav a{text-decoration:none;color:var(--quiet);font-weight:600}
+nav label{margin-left:auto;cursor:pointer;color:var(--ink);display:flex;gap:.5em;align-items:center}
+input{accent-color:#e2bb7a;width:17px;height:17px}
+.kicker,figcaption{color:var(--accent);letter-spacing:.14em;text-transform:uppercase;font:600 .74rem/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+article{padding:34px 0 40px;border-bottom:1px solid var(--line);scroll-margin-top:54px}
+article:target h2{color:var(--accent)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,2vw,28px);margin-top:18px}
+figure{margin:0;min-width:0}
+figcaption{margin-bottom:9px}
+figure:first-child figcaption{color:var(--quiet)}
+.view{aspect-ratio:3/2;display:grid;place-items:center;background:#1b2b33;overflow:hidden}
+figure:first-child .view{background:#3f3f3f}
+#Bramble .view{background:#233237}
+svg,img{display:block;width:100%;height:100%;object-fit:contain}
+body:has(input:checked) .view{aspect-ratio:auto;min-height:146px;background:#172229}
+body:has(input:checked) :is(img,svg){width:min(100%,160px);height:107px}
+.note{border-left:2px solid var(--accent);padding-left:18px}
+.note p{font-size:.93rem;color:var(--quiet)}
+table{border-collapse:collapse;width:100%;font-size:.96rem;font-variant-numeric:tabular-nums}
+td,th{padding:.52em 0;text-align:right;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left}
+th,strong{color:var(--ink)}
+footer{padding:30px 0 45px;color:var(--quiet);font-size:.9rem}
+@media(max-width:735px){
+.row{grid-template-columns:1fr}
+.bar{position:static}
+nav{font-size:.83rem;gap:12px}
+nav label{margin-left:0}
+article{scroll-margin-top:0}
+body:has(input:checked) .images{grid-template-columns:1fr 1fr;gap:6px}
+figcaption{letter-spacing:.06em;font-size:.68rem}
+header{padding:22px 0 16px}
+}
+</style>
+<header>
+<div class="kicker">Emberkeep &nbsp; / &nbsp; Art review</div>
+<h1>Dragon V2 concepts</h1>
+<p>Four proposed silhouettes, each paired with the original Blender model. The views differ in pose and angle. Select an image for the full reference or compare the silhouettes at a smaller size.</p>
+</header>
+<div class="bar"><nav aria-label="Compare dragons">
+<a href="#Cinder">Cinder</a>
+<a href="#Glacia">Glacia</a>
+<a href="#Vesper">Vesper</a>
+<a href="#Volta">Volta</a>
+<a href="#Bramble">Bramble study</a>
+<label><input type="checkbox">160 px preview</label>
+</nav></div>
+<main>
+<article id="Cinder" style="--accent:#ef966c">
+<div class="kicker">01 &nbsp; / &nbsp; A heavy jaw and a narrow waist</div>
+<h2>Cinder</h2>
+<div class="row images">
+<figure><figcaption>V1 · Blender</figcaption>
+<a class="view" href="../EclipseDrakes.png" aria-label="Open original lineup with Cinder"><svg viewBox="45 68 900 600" role="img" aria-label="Cinder from the original Blender lineup" overflow="hidden"><image href="../EclipseDrakes.png" width="2688" height="1408"/></svg></a></figure>
+<figure><figcaption>V2 · Concept</figcaption>
+<a class="view" href="Cinder.png"><img src="Cinder.png" alt="Cinder V2 in flight with a heavy jaw and a narrow waist" width="1536" height="1024"></a></figure>
+</div>
+<div class="row"><div><h3>Shape</h3><p>Keep the striped ram horns and the reach of the foreclaws. Give the square muzzle a long, low bridge. Move the weight up into basalt shoulder plates and an orange breastbone, then taper sharply at the hips. Repeat the split rock on the tail mace.</p></div>
+<div class="note"><h3>265,180 triangles in V1</h3><p>The two forelimbs use 58,440 triangles. Simplify the palms and knuckles first, keeping the silhouette of each hooked claw.</p></div></div>
+</article>
+<article id="Glacia" style="--accent:#8acff3">
+<div class="kicker">02 &nbsp; / &nbsp; A long gliding silhouette</div>
+<h2>Glacia</h2>
+<div class="row images">
+<figure><figcaption>V1 · Blender</figcaption>
+<a class="view" href="../EclipseDrakes.png" aria-label="Open original lineup with Glacia"><svg viewBox="964 110 780 520" role="img" aria-label="Glacia from the original Blender lineup" overflow="hidden"><image href="../EclipseDrakes.png" width="2688" height="1408"/></svg></a></figure>
+<figure><figcaption>V2 · Concept</figcaption>
+<a class="view" href="Glacia.png"><img src="Glacia.png" alt="Glacia V2 in flight with a long gliding silhouette" width="1536" height="1024"></a></figure>
+</div>
+<div class="row"><div><h3>Shape</h3><p>Keep the blue antlers, fine whiskers and feathered wings. Extend the narrow jaw into a spear point. Leave room between the antlers and the wings, and turn the feather fans into overlapping ice blades. Keep one long bend through the neck and tail.</p></div>
+<div class="note"><h3>279,508 triangles in V1</h3><p>The wings use 117,764 triangles. Keep the outer flight feathers in relief and simplify the buried rows near the shoulders.</p></div></div>
+</article>
+<article id="Vesper" style="--accent:#e79ac6">
+<div class="kicker">03 &nbsp; / &nbsp; A high wing joint and a hooked bite</div>
+<h2>Vesper</h2>
+<div class="row images">
+<figure><figcaption>V1 · Blender</figcaption>
+<a class="view" href="../EclipseDrakes.png" aria-label="Open original lineup with Vesper"><svg viewBox="1766 93 840 560" role="img" aria-label="Vesper from the original Blender lineup" overflow="hidden"><image href="../EclipseDrakes.png" width="2688" height="1408"/></svg></a></figure>
+<figure><figcaption>V2 · Concept</figcaption>
+<a class="view" href="Vesper.png"><img src="Vesper.png" alt="Vesper V2 in flight with a high wing joint and a hooked bite" width="1536" height="1024"></a></figure>
+</div>
+<div class="row"><div><h3>Shape</h3><p>Keep the tall ears and amber brow stone. Tuck the eyes under blade-like cheek ridges. Let two fangs hang below the hooked upper jaw. The high elbows, narrow breast and single barbed stinger give the body a poised, forward lean.</p></div>
+<div class="note"><h3>274,122 triangles in V1</h3><p>The head mesh alone uses 81,206 triangles. Replace dense layers of cheek spikes with a few large planes. Keep the ear rims and fangs sharp.</p></div></div>
+</article>
+<article id="Volta" style="--accent:#edc661">
+<div class="kicker">04 &nbsp; / &nbsp; A low, fast profile</div>
+<h2>Volta</h2>
+<div class="row images">
+<figure><figcaption>V1 · Blender</figcaption>
+<a class="view" href="../EclipseDrakes.png" aria-label="Open original lineup with Volta"><svg viewBox="1369 725 840 560" role="img" aria-label="Volta from the original Blender lineup" overflow="hidden"><image href="../EclipseDrakes.png" width="2688" height="1408"/></svg></a></figure>
+<figure><figcaption>V2 · Concept</figcaption>
+<a class="view" href="Volta.png"><img src="Volta.png" alt="Volta V2 in flight with a low, fast profile" width="1536" height="1024"></a></figure>
+</div>
+<div class="row"><div><h3>Shape</h3><p>Preserve the golden crown and the split tail. Pull the jaw forward beneath the central crest and flatten the chest into a shallow keel. Use the hard angle of a lightning bolt in the manta fins and both tail tips. Leave the dark membranes clear.</p></div>
+<div class="note"><h3>160,816 triangles in V1</h3><p>The lightest rig in the group. Keep the fin edges and twin tips in geometry. Use surface color for the thin lightning lines.</p></div></div>
+</article>
+<article id="Bramble" style="--accent:#bed792">
+<div class="kicker">Reference &nbsp; / &nbsp; Existing game models</div>
+<h2>Bramble</h2>
+<div class="row images">
+<figure><figcaption>V1 · Unity</figcaption><a class="view" href="../BrambleV2/Legacy.png"><img src="../BrambleV2/Legacy.png" alt="Original Bramble with rounded chest, seedpod and tree branches"></a></figure>
+<figure><figcaption>V2 · Unity</figcaption><a class="view" href="../BrambleV2/BrambleV2.png"><img src="../BrambleV2/BrambleV2.png" alt="Current Bramble with extended muzzle, veined wings and forked tail"></a></figure>
+</div>
+<div class="row">
+<div>
+<h3>What changed</h3>
+<p>The snout reaches 31% farther forward from the head pivot. The lower jaw is thinner and the resting mouth is less open. Low brows and amber slit pupils replace the bright green eyes. The beard and chest jewel give way to a continuous row of bark plates.</p>
+<p>The body mesh is 39% narrower at nearly the same height, and the forelimbs sit closer together. Leaf veins follow the wing fingers. Three woody forks replace the seedpod. The plates and leaves carry baked shadows, while the shader adds grain and moving pupils.</p>
+</div>
+<div>
+<table aria-label="Bramble measurements">
+<thead><tr><th>Base rig</th><th>V1</th><th>V2</th></tr></thead>
+<tbody>
+<tr><td>Snout reach</td><td>1.801</td><td>2.365</td></tr>
+<tr><td>Body width</td><td>3.222</td><td>1.977</td></tr>
+<tr><td>Body height</td><td>3.953</td><td>3.920</td></tr>
+<tr><td>Vertices</td><td>169,797</td><td>169,394</td></tr>
+<tr><td>Triangles</td><td>303,024</td><td>271,474</td></tr>
+<tr><td>Raw buffers</td><td>6.27 MiB</td><td>7.37 MiB</td></tr>
+</tbody></table>
+<p><small>Local mesh units from the front of Crown along −Z and the width and height of Scales, including attached details. Counts cover nine base parts per rig.</small></p>
+</div></div>
+<div class="row">
+<div><h3>Where the triangles went</h3>
+<p>The body, forelimbs, head, jaw and eyes shed 85,856 triangles together. The wings and tail gained 54,306. That leaves 31,550 fewer triangles overall. Adding two UV coordinates per vertex raises the raw vertex and index total by 17.6%. These are asset measurements. Frame time and device memory still need profiling.</p></div>
+<div><h3>What to preserve when modeling</h3>
+<p>Keep the nine animated parts, vertex colors, and a separate V1. Fit the gaze, jaw hinge, breath origin and hit regions to each new profile. Check the full bite, blink and bank from the front. Island variants can replace the other dragons’ wings and tails, so check those silhouettes separately.</p></div>
+</div>
+</article>
+<footer>Concepts made with built-in Image Gen &nbsp; · &nbsp; <a href="Prompts.md">Image prompts</a> &nbsp; · &nbsp; <a href="../BrambleV2/README.md">Bramble sources</a> &nbsp; · &nbsp; <a href="../DragonsAndPickups.md">Original rigs</a></footer>
+</main>
+</html>

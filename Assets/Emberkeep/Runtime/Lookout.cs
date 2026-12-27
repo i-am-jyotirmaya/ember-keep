@@ -18,8 +18,9 @@ namespace Emberkeep
         public Transform rail, flight, sky;
         public Bastion keep;
         public Drake[] drakes;
-        [Tooltip("Use the original Bramble prefab on the next start.")]
-        public bool useLegacyBramble;
+        [Header("Use original models on the next start")]
+        public bool useLegacyCinder, useLegacyGlacia, useLegacyVesper, useLegacyBramble, useLegacyVolta;
+        public bool useLegacyPip;
         public GameObject[] skies;
         public float parallax = .31f;
         [Header("Battlement")]
@@ -71,8 +72,28 @@ namespace Emberkeep
         Vector3 origin;
         static Vector3 V(float x,float y,float z=0) => new Vector3(x,y,z);
 
+        internal bool UseLegacy(Species kind) => kind switch
+        {
+            Species.Cinder => useLegacyCinder,
+            Species.Glacia => useLegacyGlacia,
+            Species.Vesper => useLegacyVesper,
+            Species.Bramble => useLegacyBramble,
+            Species.Volta => useLegacyVolta,
+            _ => true
+        };
+
         public void Initialize()
         {
+            var rider=useLegacyPip?null:Resources.Load<Bastion>("Emberkeep/PipV2");
+            if(rider)
+            {
+                var previous=keep.transform;
+                keep=Instantiate(rider,previous.parent,false);
+                keep.name=rider.name;
+                keep.transform.SetLocalPositionAndRotation(previous.localPosition,previous.localRotation);
+                keep.transform.localScale=previous.localScale;
+                previous.gameObject.SetActive(false);
+            }
             keep.CompleteCarriage();
             origin=lens.transform.localPosition;
             atmosphere=new MaterialPropertyBlock();
@@ -82,16 +103,21 @@ namespace Emberkeep
             secondFlight=new GameObject("Second flight").transform;
             secondFlight.SetParent(flight.parent,false);
             System.Array.Resize(ref drakes,5);
-            for(int i=3;i<drakes.Length;i++)
+            for(int i=0;i<drakes.Length;i++)
             {
                 var kind=(Species)i;
-                var prefab=kind==Species.Bramble && !useLegacyBramble
-                    ? Resources.Load<Drake>("Emberkeep/BrambleV2") : null;
-                if(!prefab) prefab=Resources.Load<Drake>("Emberkeep/"+kind);
-                drakes[i]=Instantiate(prefab,flight);
-                drakes[i].name=prefab.name;
+                var prefab=UseLegacy(kind)?null:Resources.Load<Drake>("Emberkeep/"+kind+"V2");
+                // The original three rigs are scene instances used by StagePreview.
+                // Bramble and Volta have their original prefabs in Resources.
+                if(!prefab && !drakes[i]) prefab=Resources.Load<Drake>("Emberkeep/"+kind);
+                if(prefab)
+                {
+                    if(drakes[i]) drakes[i].gameObject.SetActive(false);
+                    drakes[i]=Instantiate(prefab,flight);
+                    drakes[i].name=prefab.name;
+                }
+                drakes[i].species=kind;
             }
-            for(int i=0;i<drakes.Length;i++) drakes[i].species=(Species)i;
             battlement=rail.parent.Find("Battlement");
             originalScale=battlement.localScale;
             wall=battlement.Find("Sky wall").GetComponent<Renderer>();
@@ -193,6 +219,7 @@ namespace Emberkeep
             west.GetComponent<Renderer>().SetPropertyBlock(atmosphere);
             east.GetComponent<Renderer>().SetPropertyBlock(atmosphere);
             shadows.SetFloat(Realm,round);
+            Shader.SetGlobalFloat("_KeepSky",islandSky<0?current.sky:3+islandSky);
             var skyRenderer=skies[current.sky].GetComponent<Renderer>();
             if(islandSky<0 || !skySheets[islandSky/3])
             {
@@ -295,15 +322,14 @@ namespace Emberkeep
             if(secondFlight.gameObject.activeSelf!=visible) secondFlight.gameObject.SetActive(visible);
         }
 
-        public void Attract(float time)
+        public void Attract(float time,float reveal=0)
         {
             if(deck.gameObject.activeSelf) deck.gameObject.SetActive(false);
             FitBattlement(0);
             keep.FaceLeft(false);
             keep.Watch(null);
             keep.AnimateCatch(1,0);
-            // Leave room beside the collection links for the longest scarf.
-            Stage(0,time,Tall?.29f:.59f,0,0,0,true);
+            Stage(0,time,Lerp(Tall?.29f:.59f,.51f,reveal),0,0,0,true);
             ShadeDeck(null);
             keep.Defend(0,1,null,Element.Plain);
             drakes[0].condition=null;
@@ -311,8 +337,12 @@ namespace Emberkeep
             float roar=Pow(.5f+.5f*Cos(time*1.46f),4);
             drakes[0].strength=.13f+.27f*roar;
             drakes[0].flinch=0;
-            Fly(time,Tall?new Vector2(.49f,317+7*Cos(time*2.1f)):new Vector2(.704f+.004f*Sin(time),378+8*Cos(time*2.1f)),
-                Tall?Min(Width*.082f,44):Min(Width*.041f,74),21+6*Cos(time),-2+4*Sin(time),.27f+.68f*roar,0);
+            var title=Tall?new Vector2(.49f,317):new Vector2(.704f,378);
+            var perch=new Vector2(.76f,396);
+            var place=Vector2.Lerp(title,perch,reveal)+new Vector2(.004f*Sin(time),8*Cos(time*2.1f));
+            float size=Tall?Min(Width*.082f,44):Min(Width*.041f,74);
+            Fly(time,place,Lerp(size,Min(Width*.033f,55),reveal),
+                21+6*Cos(time),-2+4*Sin(time),.27f+.68f*roar,0);
         }
 
         Vector2 Lane(Vector2 p) => new(p.x/Width,p.y);
@@ -322,6 +352,20 @@ namespace Emberkeep
             // The far edge of the wall is 12.5 units from the camera.
             float reach=Width*(.5f*12.5f+extension*10)/Focal+.4f;
             battlement.localScale=Vector3.Scale(originalScale,V(Max(1,reach/15f),1,1));
+        }
+
+        Detail detail;
+
+        internal void SetDetail(Detail tier)
+        {
+            detail=tier;
+            // Keep the silhouette on High. Bias the native projected-size
+            // selection for the smaller render targets on phones.
+            float bias=tier==Detail.Low?2:tier==Detail.Balanced?1:0;
+            boards.meshLodSelectionBias=bias;
+            if(plumage==null) return;
+            caughtFeathers.meshLodSelectionBias=bias;
+            foreach(var bird in plumage) bird.meshLodSelectionBias=bias;
         }
 
         void LayoutDeck(Siege game)
@@ -354,6 +398,7 @@ namespace Emberkeep
                 plumage[i]=hens[i].GetComponent<Renderer>();
                 roasts[i]=Instantiate(roast,deck).transform;
             }
+            SetDetail(detail);
         }
 
         void MeasureTrack(Siege game)
@@ -490,6 +535,7 @@ namespace Emberkeep
             keep.Aim(V(game.Aim.x,-game.Aim.y)+sight*.36f,game.Recoil);
             Muzzle=Project(keep.muzzle.position);
             game.Muzzle=Lane(Muzzle);
+            game.Outfit=keep.Outfit;
         }
 
         internal void Show(Siege game)
@@ -511,8 +557,9 @@ namespace Emberkeep
                 SetStage(realm,fight,island,phase);
             Stage(realm,game.Time,game.Player,game.Recoil,game.Hurt,game.Shake,false,game.Scroll);
             ShowCatch(game);
-            keep.Defend(game.Guard,game.CooldownMax-game.Cooldown,game.PlayerStatus,game.Loaded);
+            keep.Defend(game.Guard,game.GuardPoseAge,game.PlayerStatus,game.Loaded);
             Aim(game,default);
+            game.Ward=keep.shield.gameObject.activeSelf?WardPose.Project(lens,keep.shield,Width,900):default;
             ShowFlock(game);
             ShadeDeck(game);
             foreach(var dragon in game.Dragons) ProjectDragon(game,dragon);

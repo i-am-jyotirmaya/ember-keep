@@ -14,6 +14,7 @@ namespace Emberkeep
         readonly TMP_Text title,description,timer;
         readonly Button left,right,skip,notice,restrict;
         readonly RawImage symbol;
+        readonly Action click;
         Action negative,positive,cancel,details,protect;
         Action<bool> finish;
         float remaining;
@@ -21,9 +22,10 @@ namespace Emberkeep
         internal bool Local { get; private set; }
         internal bool Blocking => ui.root.activeSelf || Time.frameCount==closedFrame;
 
-        internal AdPanel(Hud hud,bool local)
+        internal AdPanel(Hud hud,bool local,Action click)
         {
             Local=local;
+            this.click=click;
             ui=new GildedPanel(hud,"Player choices");
             var dimmer=ui.root.transform.Find("Dimmer").GetComponent<RawImage>();
             dimmer.raycastTarget=true;
@@ -36,16 +38,23 @@ namespace Emberkeep
             Type(timer,0,-37,890,55,28);
             symbol=ui.Art("Emblem",null);
             Box(symbol,0,292,92,92);
-            left=ui.Link("First option",()=>negative?.Invoke());
-            right=ui.Link("Second option",()=>positive?.Invoke());
-            skip=ui.Link("Continue",()=>cancel?.Invoke());
-            notice=ui.Link("PRIVACY NOTICE",()=>details?.Invoke());
-            restrict=ui.Link("RESTRICT ADS",()=>protect?.Invoke());
+            left=ui.Link("First option",()=>Select(negative));
+            right=ui.Link("Second option",()=>Select(positive));
+            skip=ui.Link("Continue",()=>Select(cancel));
+            notice=ui.Link("PRIVACY NOTICE",()=>Select(details));
+            restrict=ui.Link("RESTRICT ADS",()=>Select(protect));
             Fit(left,-219,-113,418,82,31);
             Fit(right,219,-113,418,82,31);
             Fit(skip,0,-213,460,76,29);
             Fit(notice,-193,-300,350,64,24);
             Fit(restrict,193,-300,350,64,24);
+        }
+
+        void Select(Action action)
+        {
+            if(action==null) return;
+            click();
+            action();
         }
 
         void Page(string heading,string body,string status,string first,Action a,string second,Action b,
@@ -195,7 +204,7 @@ namespace Emberkeep
 #endif
             var k=Keyboard.current;
             var pad=Gamepad.current;
-            if(k?.escapeKey.wasPressedThisFrame==true || pad?.buttonEast.wasPressedThisFrame==true) cancel?.Invoke();
+            if(k?.escapeKey.wasPressedThisFrame==true || pad?.buttonEast.wasPressedThisFrame==true) Select(cancel);
             if(finish==null) return;
             if(Application.isFocused || Application.isEditor) remaining-=Time.unscaledDeltaTime;
             if(remaining<=0) End(true);

@@ -1,0 +1,26 @@
+{
+  "Cinder": {
+    "points": 15717,
+    "triangles": 29886,
+    "glb_vertices": 22873,
+    "file_bytes": 920564
+  },
+  "Glacia": {
+    "points": 14056,
+    "triangles": 26792,
+    "glb_vertices": 20149,
+    "file_bytes": 814856
+  },
+  "Vesper": {
+    "points": 10658,
+    "triangles": 20172,
+    "glb_vertices": 15418,
+    "file_bytes": 623736
+  },
+  "Volta": {
+    "points": 8826,
+    "triangles": 16864,
+    "glb_vertices": 13036,
+    "file_bytes": 527628
+  }
+}

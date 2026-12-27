@@ -9,9 +9,9 @@ namespace Emberkeep
     {
         static readonly int Actor=Shader.PropertyToID("_Actor"), Act=Shader.PropertyToID("_Act"),
             Look=Shader.PropertyToID("_Look"), Sight=Shader.PropertyToID("_Sight"),
-            Breeze=Shader.PropertyToID("_Breeze"), Reach=Shader.PropertyToID("_Reach");
+            Seat=Shader.PropertyToID("_Seat"), Breeze=Shader.PropertyToID("_Breeze"), Reach=Shader.PropertyToID("_Reach");
         Siege battle;
-        float lastTime=-1, lastLane, speed, excitement, sting, focus, worry, tired;
+        float lastTime=-1, lastLane, speed, excitement, joy, sting, focus, worry, tired;
         int successes;
         Vector3 head, bodyShift;
         Vector2 sight;
@@ -104,11 +104,11 @@ namespace Emberkeep
             lastTime=time;
             lastLane=lane;
             int tally=battle==null?0:battle.ShotsHit+battle.Returns+battle.Pickups;
-            excitement=reset?0:tally>successes?1:Max(0,excitement-dt*1.65f);
+            excitement=reset?0:tally>successes?1:Max(0,excitement-dt*1.32f);
             successes=tally;
             float hurt=battle?.Hurt??0;
             sting=Max(hurt,reset?0:Max(0,sting-dt*1.75f));
-            float joy=won ? 1 : excitement*(1-sting);
+            joy=won ? 1 : SmoothStep(0,1,excitement*1.38f)*(1-sting);
             float danger=lost?1:battle==null?0:battle.Health<=1 || battle.PlayerStatus.Stunned?.85f:battle.Eggs==0?.66f:0;
             worry=Lerp(worry,Max(danger,sting),Ease(10));
             // Results hold the simulation on its final frame. Settle into
@@ -122,10 +122,10 @@ namespace Emberkeep
             float bump=Sin(lane*51)*gait;
             float flinch=SmoothStep(0,1,hurt*1.8f);
             float blink=Max(Blink(time),Max(flinch,Max(tired,.79f*kick)));
-            float jaw=battle==null ? .4f+.27f*breath : Lerp(.86f+.14f*focus,1,worry);
+            float jaw=battle==null ? .37f+.28f*breath : Lerp(.57f+.43f*focus,.21f,worry);
             jaw=Lerp(jaw,.08f,joy);
-            jaw=lost?1:Lerp(jaw,.44f,flinch);
-            float fold=Clamp01(.08f+.42f*worry+.47f*sting+.21f*brace+.22f*gait+.38f*tired-.13f*joy);
+            jaw=lost?1:Lerp(jaw,.18f,Max(flinch,kick));
+            float fold=Clamp01(.075f+.55f*worry+.47f*sting+.21f*brace+.22f*gait+.38f*tired-.13f*joy);
             expression=new Vector4(blink,focus,worry,1);
             response=new Vector4(Clamp01(jaw),fold,sting,gait);
             airflow=new Vector4(time,speed,Clamp01(kick+hurt+.48f*Abs(brake)),1);
@@ -152,8 +152,16 @@ namespace Emberkeep
             brush??=tail.bone.GetComponent<Renderer>();
             ribbons??=scarf.bone.GetComponent<Renderer>();
             glow.SetVector(Look,new Vector4(head.x,head.y,head.z,lastTime));
-            glow.SetVector(Sight,new Vector4(sight.x,sight.y,0,0));
+            glow.SetVector(Sight,new Vector4(sight.x,sight.y,joy,seated?1:0));
             glow.SetVector(Act,response);
+            if(seated)
+            {
+                // Anchor the heels in carriage space even while the jacket
+                // leans into recoil or turns to reach down with the net.
+                var rest=Matrix4x4.TRS(standing.Value+new Vector3(.022f,.059f,.036f),
+                    Quaternion.Euler(0,93,0),Vector3.one);
+                glow.SetMatrix(Seat,fox.bone.worldToLocalMatrix*fox.bone.parent.localToWorldMatrix*rest);
+            }
             var delta=grasp>0 ? fox.bone.InverseTransformPoint(netGrip)-Grip : Vector3.zero;
             glow.SetVector(Reach,new Vector4(delta.x,delta.y,delta.z,grasp));
         }

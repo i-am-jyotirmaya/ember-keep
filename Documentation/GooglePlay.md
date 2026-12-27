@@ -141,11 +141,13 @@ The local Unity workflow references were `game-shell.md`, `game-feel.md`, `vfx.m
 
 ## Device acceptance
 
+The next Android build requires a touchscreen in its manifest and renders the world at 85% scale with 2× MSAA. Test aim alignment, warning rings and text readability alongside frame pacing. The Device catalog lists Samsung Galaxy XR and XREAL Aura as manually excluded. Recheck the Android XR form factor when reviewing a new release, since newly launched models can appear later. [Ember Keep Device catalog](https://play.google.com/console/u/0/developers/6133366737213124191/app/4975135979704104563/devices) · [Android XR distribution guidance](https://developer.android.com/develop/xr/package-and-distribute#manage-device-exclusions)
+
 | Scenario | Pass condition |
 | --- | --- |
 | First install and update | Complete and skip the tutorial on separate clean installs. Restart mid-campaign, then update in place via the same Play track. Check progress, outfits, achievements, diamonds, controls and mute state. No duplicate rewards. |
 | Interruptions and touch | Lock and unlock, switch apps, use Android Back and rotate at the title, in battle and during a pickup. Test landscape left and right on a cutout phone and tablet. Check both pad layouts, safe buttons and no unintended shot on resume. A forced portrait window must show the rotate prompt and suspend play. |
-| Combat and performance | Complete all eight encounters, including a paired fight, on an older supported ARM64 phone and a recent device. Test multi-touch, rapid reflect taps, empty ammo, revival, elemental hit feedback and pause. Check frame pacing, heat, memory and audio over 20 minutes. Track reproducible crashes and freezes before release. |
+| Combat and performance | Complete Book I, including a paired fight, and play a later island trial on an older supported ARM64 phone and a recent device. Test multi-touch, rapid reflect taps, empty ammo, revival, elemental hit feedback and pause. Check frame pacing, heat, memory and audio over 20 minutes. Track reproducible crashes and freezes before release. |
 | Network and save loss | Start in airplane mode, reconnect and retry. Check the game after process death and confirm behavior matches the documented save boundary. Use a test account and spare device for destructive reset cases. |
 
 ## Listing draft

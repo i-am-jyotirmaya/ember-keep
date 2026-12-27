@@ -146,7 +146,14 @@ namespace Emberkeep
                 int expected=run.ShotsHit+count;
                 for(int i=0;i<700 && run.ShotsHit<expected;i++)
                 {
-                    var input=new Orders{aimPoint=new Vector2(.5f,320),firing=run.ShotsFired<expected};
+                    // Play the actual alternate objectives before checking the forge save.
+                    if(run.Phase==Phase.Fight && run.Linked && run.Shielded(run.Lead) && run.Cooldown==0)
+                    {
+                        run.Shots.Add(new Shot{spell=Spell.Fire,caster=run.Dragons[1],target=run.Player,duration=.01f});
+                        run.Step(.01f,new Orders{guard=true});
+                    }
+                    var aim=run.Bells?run.BellAt(run.GoldBell,run.FlightTime(run.BellAt(run.GoldBell))):new Vector2(.5f,320);
+                    var input=new Orders{aimPoint=aim,firing=run.ShotsFired<expected};
                     run.AimAt(input);
                     run.Step(.01f,input);
                 }
@@ -169,7 +176,7 @@ namespace Emberkeep
             {
                 // Finish each encounter with one final shot per surviving dragon.
                 foreach(var enemy in game.Dragons) enemy.Health=1;
-                Fire(game,game.Dragons.Length);
+                Fire(game,game.Bells?game.Mission.BellGoal:game.Dragons.Length);
                 if(i%2==0) for(int j=0;j<160;j++) game.Step(.01f,default);
                 book.Observe(game);
                 save.Track(game);

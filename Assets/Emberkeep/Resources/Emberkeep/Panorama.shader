@@ -20,6 +20,10 @@ Shader "Emberkeep/Panorama"
             #pragma vertex Vert
             #pragma fragment Pixel
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            float4 _MainTex_TexelSize;
+            float _KeepQuality;
+            TEXTURE2D(_KeepRelief);
+            SAMPLER(sampler_KeepRelief);
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
             TEXTURE2D(_MoonRock);
@@ -141,13 +145,24 @@ Shader "Emberkeep/Panorama"
                     uv=float2(lerp(.0098,.9902,saturate(uv.x)),_SkyPanel.x+_SkyPanel.y*saturate(uv.y));
                 half4 paint=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,uv);
                 half3 c=paint.rgb;
+                if(_KeepQuality>2.5 && _SkyPanel.y>0)
+                {
+                    // Recover local contrast in the 1024-wide chapter art.
+                    // The ten-texel panel gutters also protect these taps.
+                    float2 d=_MainTex_TexelSize.xy*.82;
+                    half3 around=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,uv+d).rgb
+                                +SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,uv-d).rgb
+                                +SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,uv+float2(d.x,-d.y)).rgb
+                                +SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,uv+float2(-d.x,d.y)).rgb;
+                    c=max(0,c+clamp((c-.25*around)*.47,-.037,.037));
+                }
                 half l=dot(c,half3(.25,.61,.14));
                 half horizon=1-smoothstep(.23,.82,i.uv.y);
                 if(_SkyPanel.y>0)
                 {
                     // Gentle distance haze tones down the central battle lane.
                     float2 lane=i.uv-float2(.5,.61);
-                    c=lerp(paint.rgb,half3(.16,.21,.38),.105*exp2(-14*dot(lane,lane)));
+                    c=lerp(c,half3(.16,.21,.38),.105*exp2(-14*dot(lane,lane)));
                     if(_SkyPanel.w>.5) c=GuardianSky(c,i.uv,i.aspect);
                 }
                 else if (_Realm<2.5) c=paint.rgb;
@@ -161,6 +176,17 @@ Shader "Emberkeep/Panorama"
                     c=lerp(c,c.grb,.29)*half3(.42,.81,.66)+l*horizon*half3(.20,.10,.01);
                 else // Keep the copper corona visible through the violet storm.
                     c=lerp(c,c.bgr,.28)*half3(.78,.60,1.03)+l*horizon*half3(.22,.08,.15);
+                if(_KeepQuality>1.5)
+                {
+                    // A little tooth in shadowed cliffs, anchored to the art.
+                    // Preserve the smooth cloud tops and the open aiming lane.
+                    half cliff=(1-smoothstep(.08,.48,l))*horizon;
+                    half grain=SAMPLE_TEXTURE2D(_KeepRelief,sampler_KeepRelief,
+                        float2(i.uv.x*2.5,i.uv.y*.48)).b;
+                    c*=1+cliff*(grain-.52h)*.36h;
+                    half mist=horizon*saturate(1-abs(i.uv.x-.5)*2.5);
+                    c=lerp(c,half3(.47,.55,.68),mist*.085h);
+                }
                 // Keep each island's painted lighting underneath the weather.
                 if (_Festival==1)
                 {

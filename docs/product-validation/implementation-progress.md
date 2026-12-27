@@ -1,4 +1,4 @@
-# Validation log · 25–26 December 2026
+# Validation log · 25–27 December 2026
 
 ## Checkpoints
 
@@ -8,6 +8,94 @@
 | 2 · Gameplay | Implemented and checked locally | [Results](gameplay-improvements.md#checkpoint-2-results) · [Android captures and local builds](evidence/checkpoint-2/README.md). Human and hardware validation pending. |
 | 3 · Measurement and testing | Implemented and tested locally | [Offline recorder and protected dashboard](analytics-design.md), [20-player pilot](playtesting-plan.md), [Android and synthetic evidence](evidence/checkpoint-3/README.md). No participant observations or deployment. |
 | 4 · Readiness | Proceed to closed testing | [Build 5 evidence](evidence/checkpoint-4/README.md), [marketing and ten clips](marketing-strategy.md), [monetization](monetization-review.md), [readiness gates](launch-readiness.md). Google Play Alpha review submitted. |
+
+## EK-SOP-01
+
+**27 December 2026 · Implemented locally.** [Home, Shop and phone captures](evidence/shop/README.md) · [Android Test Shop APK](../../Builds/Android/EK-SOP-01/Emberkeep-Shop-Back-TestShop.apk). Shop moved from Menu to the fifth illustrated row below Night Watch. The [green extension](evidence/shop/resource-bar.png) keeps the original angled join and adds a reflection across the top half. The white **+** moved four units left within its original tap area. The shortcut previews Smith’s supplies. Study builds retain the previous four rows and omit both Shop controls.
+
+| Check | Result |
+| --- | --- |
+| Navigation | Eight profiles passed. Taps across each button reached its target. Controller cycling, return focus, pending Book I upgrades and Watch confirmation passed. |
+| Inventory | The Editor and emulator each credited 600 gold and 14 ore for one simulated purchase. Previewing the offer left all three balances unchanged. Existing combat, monetization and privacy checks passed. |
+| Android Back | [One press returned Home](evidence/shop/README.md#android-back-after-a-purchase) after simulated purchases through both Shop entry points, including a press immediately after the purchase tap. |
+| Layout | No overflow in the six Editor offer previews. All five rows fit at 1600 × 720, 1280 × 720 and 960 × 540 on the API 37 emulator. |
+| Package | All 15 offline checks passed. The installed APK matched the saved file. No live purchase, production build or upload. |
+
+The local Test Shop build shares saves with earlier versions of `com.littlehavocgames.emberkeep.testshop`, version code 5. SHA-256 `c825b79e359ecdfeedeb45874af2880698fd0d6d62bd1d185f7e4e87664e0f57`. The isolated import logged the same three LevelPlay ad-size exceptions as prior builds. The build succeeded and the emulator log showed no Unity or Android runtime errors. Restored Editor preferences and stopped Play Mode.
+
+## EK-FLOW-01
+
+**27 December 2026 · Implemented locally.** [Campaign and checks](evidence/campaign-escorts/README.md) · [Local Android Test Shop APK](../../Builds/Android/EK-FLOW-01/Emberkeep-Campaign-TestShop.apk). Each book offers an optional Flock escort after Chapter 4. The card remains available whenever its book is unlocked. Players can skip it or return later. The separate Bonus Level button, picker and shortcuts have been removed.
+
+| Check | Result |
+| --- | --- |
+| Campaign | The Unity pilot won all nine escorts. Each first win paid 80 gold and 2 ore. Replaying in Book III paid 15 gold. Winning or skipping preserved chapter progress. Saved escort stars survived reload. |
+| Book I | Skipping, returning after defeat and winning on a free retry all preserved the Chapter 5 story, five hearts, 5,050 points and four upgrade choices. |
+| Unity | Eight navigation profiles passed. Checked 88 chapter selections and 167 stage previews. No text overflow in the tested views. Combat, checkpoint, engagement, monetization and privacy checks passed. Preferences restored and Play Mode stopped with a clean console. |
+| Android API 37 | Verified early access in Book I, return to Chapters after defeat, locked Book III and Back on a 1600 × 720 emulator. All 15 offline package checks passed. The installed APK matched the local file. |
+
+The local APK uses `com.littlehavocgames.emberkeep.testshop`, version code 5. It shares saves with earlier Test Shop builds. SHA-256 `4db482916c07fba20075f95ce95e6001dbbff8148ea2434991b81ae9996f7cda`. The isolated Unity import logged the same three LevelPlay ad-size exceptions as earlier builds. The build succeeded and the emulator log showed no Unity or Android runtime errors. No production build or upload.
+
+## EK-NAV-06 and EK-NAV-07
+
+**27 December 2026 · Implemented locally.** [Forge, Night Watch and balances](evidence/forge-watch/README.md) · [Android Test Shop APK](../../Builds/Android/EK-NAV-07/Emberkeep-Forge-Watch-TestShop.apk). Home shows the number of individually affordable recipes and the current Watch state. One tap previews each destination. The shared resource display expands for large counts and stays hidden on the title.
+
+| Check | Result |
+| --- | --- |
+| Unity route checks | Eight temporary profiles passed. Visiting both pages preserved the Book I upgrade checkpoint. Canceling End Run retained the save and confirming it cleared the run while preserving rewards. |
+| Craft and fight | One Egg Basket craft spent 120 gold and 2 ore. The pilot cleared wave 5. Home and Watch agreed on wave 6, 285 gold, 6 ore and 7 diamonds. |
+| Inventory | Combined earned and purchased materials, duplicate restore, stale response, pending debit, zero and maximum counters passed. Gameplay, checkpoint, engagement, monetization and privacy checks passed. Editor preferences were restored and Play Mode stopped with a clean console. |
+| Android API 37 | The simulated purchase added 600 gold and 14 ore and left the 3 diamonds intact. Home and Forge matched after a cold restart. All 15 offline package checks passed. The installed APK matched the local file. |
+
+The local APK uses `com.littlehavocgames.emberkeep.testshop`, version code 5. It shares saves with prior Test Shop builds. SHA-256 `71b9802a299ee01c5961a92bd4b67f818ae5ee6f1fb67b23b7a0137c0a4a51b4`. The isolated build logged the same three LevelPlay ad-size exceptions during import as the earlier builds and completed successfully. The emulator log showed no Unity or Android runtime errors. No live purchases, production build or upload.
+
+## Layout A and Home
+
+**27 December 2026 · EK-NAV-03, EK-NAV-05 and EK-NAV-04 implemented locally.** [Screens and verification](evidence/home/README.md) · [Local Android Test Shop APK](../../Builds/Android/EK-Home/Emberkeep-Home-TestShop.apk). The selected layout keeps **Play** as the entry and uses **Home** throughout. The switch between prototypes has been removed. The four rows grew from 332 × 112 to 432 × 128 design units on Home. Beside the Campaign view, widths range from 380 to 432. A 28-unit left inset and 14-unit gap keep the art and label aligned.
+
+| Check | Result |
+| --- | --- |
+| Campaign | Book, chapter and continuous reading returned to the previous page. Chapter and stage selection and gallery offset survived reading. The saved Book I fixture offered reading and Continue alongside a separate restart action. Canceling replacement preserved the save. |
+| Daily Missions | The chapter lock, preview return, goal, completion and rollover checks passed. Extra hits awarded no duplicate stamp. [Engagement checks](../../Assets/Emberkeep/Tests/EngagementChecks.cs) covered active, completed and stale reminders and previous-day credit. |
+| Unity | [Navigation and gameplay checks](../../Assets/Emberkeep/Tests/Playtest.cs) passed, including checkpoints, engagement, monetization and privacy. Stopped Play Mode, restored preferences and confirmed zero Editor console errors or warnings. |
+| Android | Tested the fresh profile on an API 37 emulator at 1600 × 720 and 1280 × 720. Checked the menu, locked stages, reader, daily preview, reminders and Back. Inspected Campaign at 960 × 720. All 15 offline checks passed. The installed APK matched the local SHA-256. |
+
+The APK uses `com.littlehavocgames.emberkeep.testshop` version code 5 and shares saves with previous Test Shop builds. SHA-256 `bcf5d3b68215dd4d000587339765b7df5ced747a800fd6071c58408382fd5ccd`. The isolated Unity import logged three LevelPlay ad-size exceptions before the successful build. No Unity or Android runtime errors appeared in the emulator log. No production build or upload. The [Forge and Watch follow-up](evidence/forge-watch/README.md) covers EK-NAV-06 and EK-NAV-07.
+
+## EK-NAV-01 through EK-NAV-03
+
+**27 December 2026 · Archived prototype.** [Compare the two layouts](evidence/navigation/README.md). The shared title had one Play button plus a read-only best. The logo rose and Cinder and Pip repositioned over 0.55 seconds. Input waited for release. A was the launch default and the layout switch was temporary. The comparison build stored no layout preference.
+
+| Check | Result |
+| --- | --- |
+| Unity 6000.7.1f1, 2560 × 1440 Game view | One title button. W stayed on the title. Enter, held Space and a simulated gamepad south button entered the hub. Submit stayed blocked until release. East returned to title. All four labels and all four landmarks hit their own button in both layouts. |
+| Progressed profile | Switching A/B kept Book 3, chapter 7, stage 2 and the visible chapter row. Continue previewed the current stage. Escape returned to Books and then the hub. Menu reopened Privacy. |
+| [CheckNavigation and CheckCombat](../../Assets/Emberkeep/Tests/Playtest.cs) | Both layouts passed the route, return, entry and balance checks. Combat, checkpoint, stars, engagement, monetization and privacy checks passed with a fresh in-memory profile. An initial run using upgraded gear started with seven eggs and failed the combat fixture’s five-egg assumption. No combat changes. Restored the Editor preferences and stopped Play Mode. |
+| Android Test Shop, API 37 emulator | [Local build](../../Builds/Android/EK-NAV/Emberkeep-Navigation-TestShop.apk) passed all 15 offline package checks. A fresh profile completed age selection. Two rapid Play taps entered the hub. Forge and locked Watch opened without a spend or launch. Android Back returned to the hub. The app reopened directly to the title after the emulator restart. Start Campaign opened the story and practice. After skipping practice, Pause → Main Menu returned to the hub. Continue displayed the saved Round 1 checkpoint. [Android walkthrough](evidence/navigation/walkthrough.mp4). |
+| Screen sizes | Inspected the hubs and Campaign at 16∶9 and 4∶3, plus both hubs, Daily Missions, Forge and Watch across the 20∶9 phone checks. The list leaves less room for stage controls on a tablet. Physical touch comfort, notches, both rotation directions and player preference remain unverified. |
+
+The APK is a local test build of the working tree with the existing test package ID. It shares saves with earlier Test Shop installations. The disposable build logged three LevelPlay mock ad-size import exceptions before completing successfully. The packaged build uses local ads only. The APK SHA-256 is `b77676ef3ecf104d89299cc1c1a540d8af9971de597af749dea95a037ac811f1`. No production build, upload or release changes. Follow up on the [remaining navigation checks](navigation-plan.md), especially checkpoint and reminder variants, after layout review.
+
+## EK-AGE-01
+
+**26 December 2026 · Local working copy on `42d91c8`.** The [reference review](navigation-references.md) preceded the change. [Navigation](navigation-plan.md) was at the planning stage for this check. No Play release or hosting changes.
+
+The original Test Shop APK asked again after a completed adult choice. Selecting 18 or Over a second time went straight to the title. [AdSession](../../Assets/Emberkeep/Runtime/AdSession.cs) now restores every valid choice at startup using the existing key, revision and timestamp. A shared device will reuse an adult choice until it is changed or invalidated. Adults can select **Privacy → Restrict Ads**. Review this shared-device behavior before enabling live services. Rollback would restore the adult-only recheck in `Update` and prior-choice lookup in `SelectAge`. No data migration is required.
+
+| Android check | Observed after a force-stop and cold launch |
+|---|---|
+| Update the old Test Shop installation in place with a completed adult choice | Title opened directly. Privacy still showed personalization declined. |
+| Fresh profile, then exit before choosing anything | Age Group appeared both times. |
+| Choose 18 or Over, decline personalization, exit at Sale or Sharing | Age Group returned. The same profile could finish with Decline Both. |
+| Finish as an adult using Decline Both or the separate Decline and Opt Out buttons | Both paths opened the title on restart. Privacy remained accessible. |
+| Finish with Under 18 or Prefer not to say on separate profiles | Both opened the title on restart. Privacy showed ads off. |
+| Change the returning adult choice to Restrict Ads | Title opened directly. Privacy showed ads off after restart. |
+
+**Scope.** Unity 6000.7.1f1, Android API 37 ARM64 emulator, offline `com.littlehavocgames.emberkeep.testshop`, version code 3 → 5. These are local tests separate from Play Alpha. Both APKs passed all 15 offline checks. The new APK SHA-256 is `fc02810f0eb1707121ff3a523c854959193ea25278f4289740430a7b176f9925`. Local APK and screenshots are under `Builds/Android/EK-AGE-01/`. The disposable build used `EmberBuild.AndroidTest` after disabling diagnostics. Its clean import logged three LevelPlay mock prefab exceptions in `GetAdSize`. The build succeeded and no matching runtime errors appeared. No physical handset or live advertising test.
+
+**Unity checks.** [AdPrivacyChecks.Run](../../Assets/Emberkeep/Tests/AdPrivacyChecks.cs) and `SkyProgress.CheckMonetization` passed in the Editor. Coverage includes an unset choice, next-day restoration and eligibility for all three groups, corruption, revision change, clock rollback and 180-day expiry. No new Editor console errors. The existing uGUI panels, scenes and packages are unchanged.
+
+Local workflow references included the Unity UI and CLI guides, uGUI Event System, Input Modules and Graphic Raycaster, CLI common workflows, integration, build/run/test and Play Mode verification, and Pipeline connectivity, Editor lifecycle, scripts, build and compilation, wait and runtime.
 
 ## Checkpoint 4 implementation log
 

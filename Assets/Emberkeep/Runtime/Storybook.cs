@@ -16,12 +16,13 @@ namespace Emberkeep
         readonly Button next,back,skip,auto;
         readonly RawImage track,fill;
         readonly RawImage picture,previous;
+        readonly OpeningStory opening;
         const string AutoKey="emberkeep.story.auto";
-        bool autoplay=PlayerPrefs.GetInt(AutoKey,1)==1, continuous;
+        bool autoplay=PlayerPrefs.GetInt(AutoKey,1)==1, continuous, cinematic;
         float duration;
         internal int Region { get; private set; }
-        internal int PageIndex => index;
-        Chronicles.Leaf[] Pages => Chronicles.Books[Region];
+        internal int PageIndex => cinematic?-1:index;
+        Chronicles.Leaf[] Pages => cinematic?Chronicles.Opening:Chronicles.Books[Region];
         readonly Action<Cue> sound;
         readonly CanvasGroup fade;
         int first,last,index;
@@ -111,10 +112,12 @@ namespace Emberkeep
             Fit(back,-629,-360,224,92,34);
             Fit(skip,629,357,224,86,30);
             Fit(next,592,-360,298,96,36);
+            opening=new OpeningStory(hud,Back,Next,Done,ToggleAuto);
         }
 
         internal void Open(int region,int start,int end,Action onDone,bool replay=false,bool readAll=false)
         {
+            cinematic=false;
             Region=region;
             restart=close=null;
             first=start;
@@ -125,6 +128,20 @@ namespace Emberkeep
             ui.root.SetActive(true);
             Display(start,false);
         }
+
+        internal void OpenIntro(Action onDone,bool practice,bool flashback=false)
+        {
+            cinematic=true;
+            Region=first=0;
+            last=Pages.Length-1;
+            restart=close=null;
+            gallery=continuous=false;
+            finish=onDone;
+            opening.Open(practice,flashback);
+            Display(first,false);
+        }
+
+        internal void Dispose() => opening.Dispose();
 
         bool WaitForBattle => !gallery && index==last && Pages[index].chapter<(Region==0?8:10);
 
@@ -139,6 +156,7 @@ namespace Emberkeep
 
         void AutoLabel()
         {
+            if(cinematic) { opening.SetAutoplay(autoplay,!WaitForBattle); return; }
             auto.gameObject.SetActive(!WaitForBattle);
             Caption(auto,autoplay?"PAUSE AUTOPLAY":"AUTOPLAY");
             track.gameObject.SetActive(!WaitForBattle);
@@ -148,6 +166,7 @@ namespace Emberkeep
         // A save made at the forge must never show the following chapter's reveal.
         internal void Checkpoint(CampaignSave save,Action resume,Action newGame,Action cancel)
         {
+            cinematic=false;
             Region=0;
             heading.text="THE EVENING BELL";
             first=last=index=Chronicles.End(0,save.Level);
@@ -190,6 +209,15 @@ namespace Emberkeep
             index=i;
             var page=Pages[i];
             if(page.cue is Cue cue) sound(cue);
+            int words=page.text.Split(new[]{' ','\n'},StringSplitOptions.RemoveEmptyEntries).Length;
+            if(cinematic)
+            {
+                readTime=0;
+                duration=2f+.28f*words;
+                opening.Show(page,crossfade,i>first,i==last);
+                AutoLabel();
+                return;
+            }
             Paint(i,crossfade);
             heading.text=$"BOOK {Region+1}{Divider}"+Chronicles.Name(Region).ToUpperInvariant();
             bool ending=page.chapter==(Region==0?8:10);
@@ -199,7 +227,6 @@ namespace Emberkeep
             title.text=page.title;
             subtitle.text=page.text;
             counter.text=continuous?$"BOOK {Region+1} OF 9{Divider}PAGE {i-first+1} OF {last-first+1}":$"PAGE {i-first+1} OF {last-first+1}";
-            int words=page.text.Split(new[]{' ','\n'},StringSplitOptions.RemoveEmptyEntries).Length;
             duration=Mathf.Clamp(1.8f+.335f*words,6,22);
             AutoLabel();
             Caption(next,i<last?"NEXT":continuous && Region<8?"NEXT BOOK":gallery||ending?"FINISH":Region==0 && page.chapter==0?"DEFEND":"TO BATTLE");
@@ -249,7 +276,8 @@ namespace Emberkeep
                 close=restart=null;
             }
             if(finish==null) return;
-            ui.root.SetActive(false);
+            if(cinematic) opening.Close();
+            else ui.root.SetActive(false);
             var after=finish;
             finish=null;
             after();
@@ -276,6 +304,16 @@ namespace Emberkeep
         float readTime;
         internal void Render(float width,float dt)
         {
+            if(cinematic)
+            {
+                opening.Render(width,dt);
+                if(autoplay && !WaitForBattle)
+                {
+                    readTime+=Mathf.Min(.2f,dt);
+                    if(readTime>=duration) Next();
+                }
+                return;
+            }
             var safe=Screen.safeArea;
             float unit=900f/Mathf.Max(1,Screen.height);
             var room=new Vector2(width-2*unit*Mathf.Max(safe.xMin,Screen.width-safe.xMax),

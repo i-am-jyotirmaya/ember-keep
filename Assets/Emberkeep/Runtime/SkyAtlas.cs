@@ -12,20 +12,15 @@ namespace Emberkeep
     // Uses the same screen-space camera, button sprites, and typefaces as the storybook.
     internal sealed partial class SkyAtlas
     {
-        internal enum Tab { Map, Chapters, Forge, Watch, Shop }
+        internal enum Tab { Map, Chapters, Forge, Watch, Shop, Daily }
         readonly GildedPanel ui;
         readonly SkyProgress progress;
         readonly Action<int,int> sail;
-        readonly Action<int,bool,bool,int> read;
+        readonly Action<int,bool,int> read;
         readonly Action back;
         readonly Action<Cue> play;
-#if EMBERKEEP_STUDY
-        const int TabCount=4;
-#else
-        const int TabCount=5;
-#endif
-        readonly Button[] tabs=new Button[TabCount], islands=new Button[9];
-        readonly Button prev,next,action,alternate;
+        readonly Button[] islands=new Button[9];
+        readonly Button prev,next,action,alternate,readingButton;
         readonly TMP_Text kicker,title,body,objective,rewards,heading;
         readonly RawImage map,art,focus,rule;
         readonly Texture atlas,endings;
@@ -44,11 +39,17 @@ namespace Emberkeep
         float opened;
         int Region => SkyRoute.Region(index);
         bool Unlocked => index<=progress.Next;
-        static readonly string[] labels={"BOOKS","CHAPTERS","FORGE","NIGHT WATCH","SHOP"};
+        internal bool EscortSelected { get; private set; }
+        bool fromDaily;
+        internal Tab DestinationTab => fromDaily?Tab.Daily:tab==Tab.Chapters?Tab.Map:tab;
+        internal bool Confirming => confirmEnd || settingsPanel.root.activeSelf;
+        internal bool HasParent => Confirming || tab==Tab.Chapters;
 
-        internal SkyAtlas(Hud hud,SkyProgress progress,CampaignSave campaign,Action<int,int> sail,Action<int,bool,bool,int> read,Action back,Action<Cue> play,KeeperStore store,Reminders reminders)
+        internal SkyAtlas(Hud hud,SkyProgress progress,CampaignSave campaign,Action<int,int> sail,Action<int,bool,int> read,Action back,Action<Cue> play,KeeperStore store,Reminders reminders,ProgressBook outfits,Action<int> showSkin)
         {
             this.store=store;
+            this.outfits=outfits;
+            this.showSkin=showSkin;
             this.progress=progress;
             this.campaign=campaign;
             this.sail=sail;
@@ -88,7 +89,7 @@ namespace Emberkeep
             {
                 int id=i;
                 var point=IslandPlace(i);
-                islands[i]=Link("Island "+(i+1),()=>SelectIsland(id),point.x,point.y,274,64,25);
+                islands[i]=Link("Island "+(i+1),()=>SelectIsland(id),point.x,point.y,290,74,29);
             }
             heading=Label("Heading",-283,319,930,64,40,Gold,true);
             Plate(487,-25,520,610,0x111938);
@@ -102,16 +103,11 @@ namespace Emberkeep
             next=Link("Next",()=>Step(1),689,-257,83,90,40);
             action=Link("Set sail",Activate,487,-257,303,94,31,true);
             alternate=Link("Alternative",Secondary,487,-257,303,94,26);
+            readingButton=Link("Reading",ReadSelection,487,323,515,74,30);
+            IconAt(readingButton.transform,KeeperIcon.Book,-180,2,54);
+            Type(readingButton.GetComponentInChildren<TMP_Text>(true),29,2,350,60,30);
+            MakeShopTabs();
             MakeInfo();
-            var icons=new[]{KeeperIcon.Book,KeeperIcon.Star,KeeperIcon.Mortar,KeeperIcon.Shield,KeeperIcon.Chest};
-            for(int i=0;i<tabs.Length;i++)
-            {
-                int id=i;
-                tabs[i]=Link(labels[i],()=>Switch((Tab)id),-633+i*256,395,243,75,27);
-                IconAt(tabs[i].transform,icons[i],-82,2,48);
-                Type(tabs[i].GetComponentInChildren<TMP_Text>(true),27,2,157,56,27);
-            }
-            Link("BACK",Back,653,395,193,75,27);
             MakeCards();
             BuildTasks(hud,reminders);
         }
@@ -197,7 +193,7 @@ namespace Emberkeep
         bool StageCleared(int id,int slot) => id<progress.Cleared ||
             id==progress.Cleared && slot<progress.StageIndex(id);
 
-        internal void Open(int selected=-1,string reward="",bool victory=false,bool night=false,bool reading=false,int selection=-1,int hitRate=-1)
+        internal void Open(int selected=-1,string reward="",bool victory=false,bool night=false,bool reading=false,int selection=-1,int hitRate=-1,bool escort=false,Tab? destination=null)
         {
             progress.Today(DateTime.Now,campaign.TutorialDone);
             accuracy=hitRate;
@@ -205,30 +201,46 @@ namespace Emberkeep
             index=selected>=0?selected:progress.Next;
             stage=selection>=0?selection:victory && !night?SkyRoute.Stages(index)-1:progress.StageIndex(index);
             library=reading;
-            gear=product=0;
+            gear=-1;
             lastSelection=-1;
             veteran=false;
             loot=reward;
             opened=Time.unscaledTime;
             ui.root.SetActive(true);
             confirmEnd=false;
-            tab=night?Tab.Watch:!library && selected>=0?Tab.Chapters:Tab.Map;
+            fromDaily=false;
+            EscortSelected=escort;
+            tab=destination??(night?Tab.Watch:!library && selected>=0?Tab.Chapters:Tab.Map);
             won=victory;
             showEnd=won && SkyRoute.All[index].boss && !night;
             if(showEnd) play(index==SkyRoute.Count-1?Cue.Daybreak:Cue.Bell);
             Refresh();
         }
 
+        // Reading and the wardrobe only hide the atlas. Keep the selection,
+        // scroll offset and return path when coming back.
+        internal void ReturnToSelection()
+        {
+            ui.root.SetActive(true);
+            progress.Today(DateTime.Now,campaign.TutorialDone);
+            Refresh();
+        }
+
         internal void Close()
         {
+            scroll.StopMovement();
             bookPanel.root.SetActive(false);
             settingsPanel.root.SetActive(false);
             ui.root.SetActive(false);
             infoStrip.gameObject.SetActive(true);
         }
 
-        void Switch(Tab target)
+        internal void Switch(Tab target)
         {
+            EscortSelected=false;
+            if(fromDaily) (index,stage)=beforePreview;
+            fromDaily=false;
+            bookPanel.root.SetActive(false);
             taskPreview=previewReplay=false;
             won=showEnd=confirmEnd=false;
             loot="";
@@ -244,7 +256,7 @@ namespace Emberkeep
             stage=progress.StageIndex(index);
             won=showEnd=false;
             loot="";
-            if(enter && library) { read(region,false,true,-1); return; }
+            if(enter && library) { read(region,false,-1); return; }
             if(enter) tab=Tab.Chapters;
             Refresh();
         }
@@ -255,9 +267,22 @@ namespace Emberkeep
             int selected=SkyRoute.First(Region)+row;
             if(selected>=SkyRoute.First(Region+1)) return;
             if(slot>=0 && (selected>progress.Next || slot>progress.Furthest(selected))) return;
+            EscortSelected=false;
             index=selected;
             stage=slot<0?progress.StageIndex(index):slot;
             won=showEnd=false;
+            loot="";
+            Refresh();
+        }
+
+        void PickEscort()
+        {
+            // Keep the neighboring chapter as the book anchor only. All
+            // rewards, stages and stars for this tile belong to the escort.
+            index=SkyRoute.BeforeEscort(Region);
+            stage=SkyRoute.Stages(index)-1;
+            EscortSelected=true;
+            won=showEnd=taskPreview=previewReplay=false;
             loot="";
             Refresh();
         }
@@ -269,7 +294,22 @@ namespace Emberkeep
             if(tab==Tab.Map) { SelectIsland(Clamp(Region+direction,0,8),false); return; }
             if(tab==Tab.Chapters)
             {
+                int anchor=SkyRoute.BeforeEscort(Region);
+                if(EscortSelected)
+                {
+                    EscortSelected=won=false;
+                    index=direction<0?anchor:anchor+1;
+                    stage=direction<0?SkyRoute.Stages(index)-1:0;
+                    loot="";
+                    Refresh();
+                    return;
+                }
                 int s=stage+direction;
+                if(index==anchor && s==SkyRoute.Stages(index) || index==anchor+1 && s<0)
+                {
+                    PickEscort();
+                    return;
+                }
                 if(s>=0 && s<SkyRoute.Stages(index)) stage=s;
                 else if(index+direction>=0 && index+direction<SkyRoute.Count)
                 {
@@ -280,7 +320,7 @@ namespace Emberkeep
                 loot="";
             }
             else if(tab==Tab.Forge) gear=(gear+direction+SkyProgress.Equipment.Length)%SkyProgress.Equipment.Length;
-            else if(tab==Tab.Shop) product=(product+direction+store.OfferCount)%store.OfferCount;
+            else if(tab==Tab.Shop) ShopSlot=(ShopSlot+direction+ShopCount)%ShopCount;
             else if(progress.Watch==null && progress.Best>=20) veteran=!veteran;
             confirmEnd=false;
             Refresh();
@@ -289,33 +329,41 @@ namespace Emberkeep
         void Refresh()
         {
             lastRevision=store.Revision;
+            ui.dialog.gameObject.SetActive(tab!=Tab.Daily);
+            if(tab==Tab.Daily)
+            {
+                if(!settingsPanel.root.activeSelf) ShowBook();
+                return;
+            }
             if(tab==Tab.Watch) reminders.Visited(Destination.Watch);
-            if(tab==Tab.Chapters && index==progress.Next && stage==progress.StageIndex(index)) reminders.Visited(Destination.Stage);
+            if(tab==Tab.Chapters && !EscortSelected && index==progress.Next && stage==progress.StageIndex(index)) reminders.Visited(Destination.Stage);
             Type(rewards,487,-169,467,56,24,true);
-            bool world=tab==Tab.Map,night=tab==Tab.Watch,chapter=tab==Tab.Chapters && !showEnd;
-            for(int i=0;i<tabs.Length;i++) Select(tabs[i],labels[i],i==(int)tab);
-            balances[0].text=progress.Gold.ToString("N0");
-            balances[1].text=progress.Ore.ToString("N0");
-            balances[2].text=progress.Wallet.Balance.ToString("N0");
+            bool world=tab==Tab.Map,night=tab==Tab.Watch,chapter=tab==Tab.Chapters && !showEnd && !EscortSelected;
             foreach(var value in amounts) value.gameObject.SetActive(false);
-            readIcon.gameObject.SetActive(false);
+            readingButton.gameObject.SetActive(!library && (world || chapter && !won));
+            ShowShopTabs();
+            Caption(readingButton,world?"READ ALL NINE BOOKS":"READ CHAPTER");
             map.gameObject.SetActive(world);
             art.gameObject.SetActive(night || showEnd);
             focus.gameObject.SetActive(world);
+            // Pick a useful recipe once per visit. Refreshes and purchases must
+            // leave the player's selection and gallery position alone.
+            if(tab==Tab.Forge && gear<0) gear=ForgeOptions().first;
             Gallery();
             art.texture=showEnd?endings:atlas;
             art.uvRect=new Rect(.354f,.374f,.286f,.286f);
             art.color=C(0xc3ceff);
             if(showEnd)
             {
-                art.uvRect=new Rect(Region%3/3f+.004f,(2-Region/3)/3f+.004f,1f/3-.008f,1f/3-.008f);
+                int row=Region/3,col=Region%3;
+                art.uvRect=new Rect(col/3f+.004f,(2-row)/3f+.004f,1f/3-.008f,1f/3-.008f);
                 art.color=Color.white;
             }
             for(int i=0;i<islands.Length;i++) islands[i].gameObject.SetActive(world && !showEnd);
             Box(rule,487,chapter?157:132,430,2);
-            Type(kicker,487,chapter?247:235,474,41,24);
+            Type(kicker,487,chapter?247:235,474,41,27);
             Type(title,487,chapter?199:176,474,70,41);
-            Type(body,487,40,454,162,28,true);
+            Type(body,487,40,474,172,30,true);
             Type(objective,487,-86,450,80,26,true);
             bool arrows=!night || progress.Watch==null && progress.Best>=20;
             prev.gameObject.SetActive(arrows);
@@ -329,6 +377,7 @@ namespace Emberkeep
             SetAlternate(null);
             switch(tab)
             {
+                case Tab.Chapters when EscortSelected: EscortCard(); break;
                 case Tab.Map: Map(); break;
                 case Tab.Chapters: ChapterCard(); break;
                 case Tab.Forge: Forge(); break;
@@ -336,6 +385,35 @@ namespace Emberkeep
                 case Tab.Shop: Shop(); break;
             }
             TaskLayout();
+        }
+
+        int AfterEscort => Min(index+1,progress.Next);
+
+        void EscortCard()
+        {
+            var mission=SkyRoute.FlockEscort(Region);
+            bool ready=progress.CanEscort(Region);
+            bool cleared=progress.EscortGoals(Region)!=StarGoal.None;
+            heading.text=$"BOOK {Region+1}"+Divider+SkyRoute.Islands[Region].ToUpperInvariant();
+            kicker.text=won?"FLOCK SAVED":"OPTIONAL"+Divider+mission.Opponent.ToUpperInvariant();
+            title.text=mission.title;
+            body.text=won?"Marigold leads the flock to safety. The path ahead is clear.":mission.Objective;
+            Type(body,487,65,454,126,29,true);
+            Type(objective,487,-60,460,82,29,true);
+            objective.text=!ready?$"Reach Book {Region+1} to unlock":won?loot:cleared?"Replay for 15 gold":"First win   +80 gold   +2 ore";
+            rewards.text="";
+            action.interactable=ready;
+            string nextChapter=$"CHAPTER {AfterEscort-SkyRoute.First(Region)+1}";
+            Caption(action,!ready?"LOCKED":won?nextChapter:cleared?"REPLAY ESCORT":"PLAY ESCORT");
+            if(ready) SetAlternate(won?"REPLAY ESCORT":"GO TO "+nextChapter);
+            StarGoals(index,true);
+        }
+
+        void ContinueAfterEscort()
+        {
+            if(Region==0 && campaign.CanResume && !campaign.InForge && campaign.Level==index+1)
+                sail(-2,0);
+            else Pick(AfterEscort-SkyRoute.First(Region),-1);
         }
 
         void SetAlternate(string label)
@@ -349,7 +427,7 @@ namespace Emberkeep
 
         void Map()
         {
-            heading.text=library?"STORYBOOK"+Divider+"CHOOSE A BOOK":$"THE SHATTERED SKY{Divider}{progress.Cleared} OF {SkyRoute.Count}";
+            heading.text=library?"STORYBOOK"+Divider+"CHOOSE A BOOK":"CHOOSE A BOOK";
             for(int i=0;i<islands.Length;i++)
             {
                 var name=SkyRoute.Islands[i];
@@ -408,8 +486,8 @@ namespace Emberkeep
             kicker.text=won?"CHAPTER COMPLETE":stage>0 && !string.IsNullOrEmpty(loot)?loot:
                 $"CHAPTER {chapter}{Divider}MISSION {m.number}"+detail;
             title.text=m.title;
-            Type(body,487,multi?24:64,458,multi?86:146,25,true);
-            Type(objective,487,-54,462,70,24,true);
+            Type(body,487,multi?14:60,474,multi?104:176,30,true);
+            Type(objective,487,multi?-91:-83,474,100,28,true);
             body.text=m.story;
             objective.text=won?$"{progress.Cleared} of {SkyRoute.Count} chapters cleared":m.trial==Trial.Duel && !m.boss?m.fight.Label:
                 m.Opponent+"\n"+m.Objective;
@@ -423,14 +501,34 @@ namespace Emberkeep
             if(!won)
             {
                 bool bonus=crossing || index<progress.Cleared;
-                ResourcesRow(-116,bonus?15:m.Gold,bonus?0:m.Ore);
-                SetAlternate(saved?"PLAY FROM STAGE START":"READ CHAPTER");
-                Fit(alternate,487,-174,424,66,25);
-                readIcon.gameObject.SetActive(!saved);
+                if(saved)
+                {
+                    Type(body,487,68,474,158,30,true);
+                    Type(objective,487,-49,474,72,26,true);
+                    SetAlternate("PLAY FROM STAGE START");
+                }
+                ResourcesRow(saved?-108:-173,bonus?15:m.Gold,bonus?0:m.Ore);
             }
-            Caption(action,won?(index==SkyRoute.Count-1?"WORLD MAP":"NEXT CHAPTER"):
+            Caption(action,won?(index==SkyRoute.Count-1?"WORLD MAP":progress.OfferEscort(index)?"CONTINUE":"NEXT CHAPTER"):
                 !ready?"LOCKED":saved?"CONTINUE":cleared?"REPLAY":index==0 && !campaign.CanResume?"BEGIN STORY":stage>0?"NEXT STAGE":"TO BATTLE");
             action.interactable=ready;
+        }
+
+        internal (int first,int ready) ForgeOptions()
+        {
+            int first=-1,ready=0;
+            for(int i=0;i<SkyProgress.Equipment.Length;i++)
+            {
+                var slot=(Gear)i;
+                if(store.CanForge(slot))
+                {
+                    if(ready==0) first=i;
+                    ready++;
+                }
+                else if(first<0 && progress.Rank(slot)<progress.Cap(slot) && progress.Cleared>=progress.Required(slot))
+                    first=i;
+            }
+            return (Max(0,first),ready);
         }
 
         void Forge()
@@ -443,36 +541,32 @@ namespace Emberkeep
             title.text=SkyProgress.Equipment[gear];
             body.text=SkyProgress.Effects[gear];
             bool locked=!full && progress.Cleared<progress.Required(slot);
+            bool pending=!string.IsNullOrEmpty(progress.Pending);
+            bool ready=store.CanForge(slot);
             objective.text=full?"Fully upgraded":locked?$"Clear mission {progress.Required(slot)} to unlock":
-                progress.CanCraft(slot)?"Ready to forge":"Gather more materials";
+                pending?"Updating inventory":ready?"Ready to forge":progress.CanCraft(slot)?
+                "Connect to use purchased supplies":"Gather more materials";
             rewards.text="";
             if(!full) ResourcesRow(-162,progress.GoldCost(slot),progress.OreCost(slot),spending:true);
             Caption(action,full?"MAX RANK":locked?"LOCKED":rank>0?"UPGRADE":"CRAFT");
-            action.interactable=progress.CanCraft(slot);
-            if(!string.IsNullOrEmpty(progress.Pending))
-            {
-                action.interactable=false;
-                Info(KeeperIcon.Info,"SHOP STATUS",store.Message);
-            }
-            else if(progress.NeedsMaterials(slot) && !store.Available && action.interactable)
-            {
-                action.interactable=false;
-                Info(KeeperIcon.Info,"SHOP STATUS","Connect in the shop to use purchased supplies.");
-            }
+            action.interactable=ready;
+            if(pending) Info(KeeperIcon.Info,"SHOP STATUS",store.Message);
+            else if(!ready && progress.CanCraft(slot))
+                Info(KeeperIcon.Info,"SHOP STATUS","Select Shop to reconnect.");
             else Info(KeeperIcon.Info,"FORGE TIP","Each rank adds this bonus in the campaign and Night Watch.");
         }
 
         void Night()
         {
             var run=progress.Watch;
-            bool locked=progress.Cleared<8;
+            bool locked=!progress.WatchUnlocked;
             int wave=run?.wave??(veteran?11:1);
             heading.text=$"NIGHT WATCH{Divider}BEST WAVE {progress.Best}";
             kicker.text=locked?"AFTER BOOK 1":run==null?"NEW EXPEDITION":$"HEARTS    {run.health:0.#} OF 5";
             title.text="Wave "+wave;
             bool perk=run?.choosing==true;
             body.text="Hold the tower through endless waves. Pick a perk every 3 waves. Elites arrive every 5 and bosses every 10.";
-            objective.text=locked?"Clear mission 8 to unlock.":veteran && run==null?"Start with Powder, Rebound and Clockwork.":"Gear carries over. Perks last one run.";
+            objective.text=locked?"Finish Book 1 (chapter 8) to unlock.":veteran && run==null?"Start with Powder, Rebound and Clockwork.":"Gear carries over. Perks last one run.";
             rewards.text="Gold each wave"+Divider+"Ore every 5";
             Caption(action,locked?"LOCKED":run==null?"BEGIN WATCH":"CONTINUE");
             action.interactable=!locked;
@@ -514,8 +608,12 @@ namespace Emberkeep
             if(!action.interactable) return;
             switch(tab)
             {
+                case Tab.Chapters when EscortSelected:
+                    if(won) ContinueAfterEscort();
+                    else sail(-3,Region);
+                    break;
                 case Tab.Map:
-                    if(library) read(Region,false,true,-1);
+                    if(library) read(Region,false,-1);
                     else Switch(Tab.Chapters);
                     break;
                 case Tab.Chapters:
@@ -523,7 +621,8 @@ namespace Emberkeep
                     {
                         void Continue()
                         {
-                            if(index<SkyRoute.Count-1)
+                            if(won && progress.OfferEscort(index)) PickEscort();
+                            else if(index<SkyRoute.Count-1)
                             {
                                 index++;
                                 stage=progress.StageIndex(index);
@@ -537,12 +636,16 @@ namespace Emberkeep
                     else sail(index<8 && campaign.CanResume && index==campaign.Level?-2:index,stage);
                     break;
                 case Tab.Forge:
+                    if(!store.CanForge((Gear)gear)) { Refresh(); return; }
                     if(progress.NeedsMaterials((Gear)gear))
-                        store.Spend((Gear)gear,()=>{ play(Cue.Reward); Refresh(); });
+                        // Store revision refreshes the visible page, even if the
+                        // player leaves the workshop while the debit is pending.
+                        store.Spend((Gear)gear,()=>play(Cue.Reward));
                     else if(progress.Craft((Gear)gear)) play(Cue.Reward);
                     Refresh();
                     break;
                 case Tab.Watch:
+                    if(!progress.WatchUnlocked) return;
                     if(confirmEnd) { progress.EndWatch(); Switch(Tab.Watch); return; }
                     if(progress.Watch==null) progress.StartWatch(veteran);
                     LaunchWave(true);
@@ -558,42 +661,69 @@ namespace Emberkeep
             sail(-1,0);
         }
 
+        void ReadSelection()
+        {
+            if(tab==Tab.Map) read(0,true,-1);
+            else if(tab==Tab.Chapters) read(Region,false,index-SkyRoute.First(Region));
+        }
+
         void Secondary()
         {
-            if(!alternate.gameObject.activeSelf) return;
-            if(tab==Tab.Map) read(library?0:Region,library,library,-1);
-            else if(tab==Tab.Chapters)
+            if(!alternate.gameObject.activeSelf)
             {
-                if(index<8 && campaign.CanResume && index==campaign.Level) sail(index,0);
-                else read(Region,false,false,index-SkyRoute.First(Region));
+                if(readingButton.gameObject.activeSelf) ReadSelection();
+                return;
             }
+            if(tab==Tab.Map) read(library?0:Region,library,-1);
+            else if(EscortSelected)
+            {
+                if(won) sail(-3,Region);
+                else ContinueAfterEscort();
+            }
+            else if(tab==Tab.Chapters) sail(index,0);
             else if(tab==Tab.Shop) Restore();
             else if(progress.Watch.choosing) LaunchWave(false);
             else { confirmEnd=!confirmEnd; Refresh(); }
         }
 
-        void Back()
+        internal void Home()
         {
-            if(confirmEnd) { confirmEnd=false; Refresh(); }
-            else if(showEnd || tab!=Tab.Map) Switch(Tab.Map);
+            if(Confirming) Back();
             else back();
         }
 
-        internal void Navigate(Keyboard keys,Gamepad pad)
+        internal void Back()
         {
-            bool cancel=keys?.escapeKey.wasPressedThisFrame==true || pad?.buttonEast.wasPressedThisFrame==true;
+            if(confirmEnd) { confirmEnd=false; Refresh(); }
+            else if(settingsPanel.root.activeSelf) HideOverlay();
+            else if(fromDaily) Switch(Tab.Daily);
+            else if(tab==Tab.Chapters) Switch(Tab.Map);
+            else back();
+        }
+
+        internal void Navigate(Keyboard keys,Gamepad pad,bool cancel)
+        {
             if(Overlay)
             {
-                if(cancel) HideOverlay();
-                else if(bookPanel.root.activeSelf && (keys?.enterKey.wasPressedThisFrame==true || pad?.buttonSouth.wasPressedThisFrame==true)) FindFight();
+                if(cancel) Back();
+                else if(bookPanel.root.activeSelf)
+                {
+                    if(ShowReminders && (keys?.rKey.wasPressedThisFrame==true || pad?.buttonNorth.wasPressedThisFrame==true))
+                        ShowSettings();
+                    else if(keys?.enterKey.wasPressedThisFrame==true || keys?.spaceKey.wasPressedThisFrame==true ||
+                        pad?.buttonSouth.wasPressedThisFrame==true) FindFight();
+                }
                 return;
             }
             if(cancel) Back();
-            else if(taskCard.gameObject.activeSelf && (keys?.dKey.wasPressedThisFrame==true || pad?.buttonNorth.wasPressedThisFrame==true)) ShowBook();
+            else if(tab==Tab.Shop && keys?.sKey.wasPressedThisFrame==true) SelectGroup(ShopGroup.Skins);
+            else if(tab==Tab.Shop && keys?.qKey.wasPressedThisFrame==true) CycleGroup(-1);
+            else if(tab==Tab.Shop && (keys?.eKey.wasPressedThisFrame==true || pad?.buttonNorth.wasPressedThisFrame==true))
+                CycleGroup(1);
+            else if(readingButton.gameObject.activeSelf && (keys?.rKey.wasPressedThisFrame==true ||
+                pad?.rightStickButton.wasPressedThisFrame==true)) ReadSelection();
+            else if(tab==Tab.Map && (keys?.dKey.wasPressedThisFrame==true || pad?.buttonNorth.wasPressedThisFrame==true)) Switch(Tab.Daily);
             else if(replay.gameObject.activeSelf && (keys?.rKey.wasPressedThisFrame==true || pad?.buttonNorth.wasPressedThisFrame==true)) PreviewReplay();
-            else if(keys?.tabKey.wasPressedThisFrame==true || pad?.rightShoulder.wasPressedThisFrame==true)
-                Switch((Tab)(((int)tab+1)%TabCount));
-            else if(pad?.leftShoulder.wasPressedThisFrame==true) Switch((Tab)(((int)tab+TabCount-1)%TabCount));
             else if(keys?.leftArrowKey.wasPressedThisFrame==true || pad?.dpad.left.wasPressedThisFrame==true) Step(-1);
             else if(keys?.rightArrowKey.wasPressedThisFrame==true || pad?.dpad.right.wasPressedThisFrame==true) Step(1);
             else if(keys?.upArrowKey.wasPressedThisFrame==true || pad?.dpad.up.wasPressedThisFrame==true)
@@ -605,16 +735,21 @@ namespace Emberkeep
                 pad?.buttonSouth.wasPressedThisFrame==true) Activate();
         }
 
-        internal void Render(float width)
+        internal void Render(float width,float w,float h,float inset,float header)
         {
-            var safe=Screen.safeArea;
-            float unit=900f/Max(1,Screen.height);
-            float w=width-2*unit*Max(safe.xMin,Screen.width-safe.xMax);
-            float h=900-2*unit*Max(safe.yMin,Screen.height-safe.yMax);
-            float scale=Min(1,Min(w/1560,h/890));
+            // Center the content (y = -419..360) below Home and the balances.
+            float scale=Min(1,Min((w-inset)/1530,(h-header)/800));
+            ui.dialog.anchoredPosition=new Vector2(inset/2,30*scale-header/2);
             ui.dialog.localScale=Vector3.one*scale*SmoothStep(.97f,1,(Time.unscaledTime-opened)*6);
+            if(Overlay)
+            {
+                var panel=settingsPanel.root.activeSelf?settingsPanel:bookPanel;
+                panel.Resize(width);
+                panel.dialog.localScale=Vector3.one*Min(1,Min((w-inset)/1140,(h-header)/846));
+                panel.dialog.anchoredPosition=new Vector2(inset/2,-header/2);
+            }
             focus.color=C(Gold,.8f+.2f*Sin(Time.unscaledTime*4));
-            UpdateTasks(width);
+            UpdateTasks();
             AnimateCard();
             UpdateStore();
         }

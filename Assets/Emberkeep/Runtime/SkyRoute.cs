@@ -6,7 +6,7 @@ using static Emberkeep.Trial;
 
 namespace Emberkeep
 {
-    internal enum Trial { Duel, Nest, Vents, Mirror, Armor, Ration, Surge, Frost, Roots, Storm, Tide, Eclipse, Crown, Dawn }
+    internal enum Trial { Duel, Nest, Vents, Mirror, Armor, Ration, Surge, Frost, Roots, Storm, Tide, Eclipse, Crown, Dawn, Streak, Rally, Refill, Escort, Bells, Linked }
 
     // The first eight IDs are also the original campaign's checkpoint indices.
     internal readonly struct Mission
@@ -17,11 +17,25 @@ namespace Emberkeep
         internal readonly Trial trial;
         internal readonly bool boss, watch;
         internal readonly float pace;
+        internal int BellGoal => 3+(region+1)/3;
+        internal float Grace => watch?0:Mathf.Clamp01((5-number)*.25f);
         internal string Opponent => boss && !watch?BossPatterns.Title(region):fight.Label;
         internal bool Elite => boss || trial==Armor || trial==Surge;
         internal int Gold => watch ? (boss?90:Elite?45:15)+5*Math.Min(5,(number-1)/10) : (boss?240:80+region*5);
         internal int Ore => boss?5:Elite?3:1;
-        internal string Objective => boss && !watch?BossPatterns.Hint(region):trial switch {
+        internal string BonusRule => trial switch {
+            Escort=>"Hit the charging dragon",
+            Bells=>"Shoot when gold",
+            Linked=>"Reflect to open its twin",
+            Streak=>"2 hits in a row = +1 egg",
+            Rally=>"Catch a hen to reset shield",
+            Refill=>"Reflect to gain 3 eggs",
+            _=>null
+        };
+        internal string Objective => trial==Bells?$"Play {BellGoal} notes. Hit gold bells. Reflect to freeze them.":
+            trial==Linked?"Reflect for eggs and expose the twin for 5s. Elemental eggs break shields.":
+            trial==Escort?"Save two hens. Hit the charging dragon or shield the marked lane. Each hen brings fresh eggs.":
+            BonusRule ?? (boss && !watch?BossPatterns.Hint(region):trial switch {
             Nest=>"Protect the flock. Lose fewer than 6 hens to fire.",
             Vents=>"Watch for eruptions below your wheels.",
             Mirror=>"Reflect twice to break the last link.",
@@ -37,7 +51,7 @@ namespace Emberkeep
             Dawn when region==8=>"Allied dragons send you elemental eggs.",
             Dawn=>"The guardian cycles through all five attacks.",
             _=>"Break the chains with eggs and reflections."
-        };
+        });
 
         internal Mission(int number,int region,string title,string story,Encounter fight,Trial trial,
             bool boss=false,bool watch=false,float pace=1,int stage=0)
@@ -78,14 +92,23 @@ namespace Emberkeep
         };
         internal static readonly Mission[] All=Build();
 
+        // The escort occupies a gallery slot between chapters 4 and 5.
+        // Keep the original mission IDs and per-book escort saves intact.
+        internal const int EscortSlot=4;
+        internal static int BeforeEscort(int region) => First(region)+EscortSlot-1;
+        internal static Mission FlockEscort(int region) => new Mission(First(region)+1,region,
+            "Flock escort","Marigold leads three hens across the bridge, one at a time. Guard their crossing.",
+            new Encounter((Species)(region%5),1,All[First(region)].fight.sky),Escort);
+
         static Mission[] Build()
         {
             var route=new List<Mission>(Count);
             for(int i=0;i<Encounter.All.Length;i++)
             {
                 int page=EveningBell.BeforeBattle(i);
+                var trial=i switch { 1=>Streak, 2=>Bells, 3=>Rally, 5=>Refill, 6=>Linked, _=>Duel };
                 route.Add(new Mission(i+1,0,EveningBell.Pages[page].title,EveningBell.Pages[page].story,
-                    Encounter.All[i],Duel,i==7));
+                    Encounter.All[i],trial,i==7,pace:Mathf.Min(1,.8f+.05f*i)));
             }
             void Add(string name,Species first,Trial rule,string story,Species? second=null)
             {
@@ -97,17 +120,17 @@ namespace Emberkeep
                     ?new Encounter(first,hp*2/3,sky,second.Value,hp*3/5)
                     :new Encounter(first,hp,sky);
                 route.Add(new Mission(route.Count+1,region,name,story,encounter,rule,boss,false,
-                    1+.012f*region+(rule==Surge?.13f:0)));
+                    1+.012f*region+(rule==Surge?Mathf.Min(.13f,.04f*region):0)));
             }
 
-            Add("The falling bridge",Cinder,Duel,"A bell rings beyond the valley. Pip bolts a sail to his cart and follows the sound across a bridge of ash.");
+            Add("The falling bridge",Cinder,Bells,"A bell rings beyond the valley. Pip bolts a sail to his cart and follows the sound across a bridge of ash.");
             Add("Marigold's rescue",Cinder,Nest,"Marigold hears peeping in a chimney. She sets the chicks down on deck, right in the path of a fireball.");
             Add("The smoldering deck",Volta,Vents,"The boards turn red under the wheels. A second later, the first iron nail sails past Pip's nose.");
             Add("The brass courier",Vesper,Mirror,"A little brass bird carries a message sealed with two links. Each return loosens one.");
             Add("Ashwing duel",Cinder,Armor,"Cinder's reflection climbs out of the lava wearing a coat of cooled stone.");
             Add("Ice over flame",Glacia,Frost,"Glacia tries to douse the fire. Her echo freezes the steam into a shower of knives.",Cinder);
             Add("The trapped bell",Bramble,Ration,"The last crate slips overboard. Pip rigs a chute to catch eggs whenever the shield rings.");
-            Add("The broken span",Bramble,Vents,"The bridge gives way. Two enormous silhouettes rise through the gap.",Cinder);
+            Add("The broken span",Bramble,Linked,"The bridge gives way. Two enormous silhouettes rise through the gap.",Cinder);
             Add("Fire from below",Volta,Surge,"The furnace spins up. Volta races its flywheel to keep the door from closing.");
             Add("The Furnace Heart",Cinder,Armor,"Behind the door, a giant copy of Cinder guards the furnace. Something brass glints between its claws.");
 
@@ -233,6 +256,19 @@ namespace Emberkeep
             // Use the mission's own text on regular crossings. Save the reveal for the boss.
             var story=pair?"Two guardians bar the belfry. Marigold taps a rhythm on the brass. The lock clicks in time.":
                 last.boss?approaches[region]:last.story;
+            // Rotate the two special crossings through different chapters in each book.
+            int offset=index-First(region);
+            if(region>=2 && stage==0 && offset==(5*region+1)%9)
+            {
+                trial=Bells;
+                story="Three bells swing above the bridge. Marigold hears the golden one calling.";
+            }
+            if(region>=2 && stage==0 && offset==(5*region+5)%9)
+            {
+                trial=Linked;
+                pair=true;
+                story="Two guardians share a shield. When one hears its own echo, the other's shield flickers.";
+            }
             var fight=pair?new Encounter(first,hp*2/3,last.fight.sky,(Species)(((int)first+2)%5),hp*2/3):
                 new Encounter(first,hp,(last.fight.sky+1)%3);
             return new Mission(last.number,region,last.title,story,fight,trial,false,false,

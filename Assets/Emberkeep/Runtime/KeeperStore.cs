@@ -30,7 +30,11 @@ namespace Emberkeep
         internal bool Busy => busy || validating.Count>0;
         internal bool Available => ready && !Busy;
         internal bool CanConnect => !ready && !Busy && endpoint!=null;
+#if UNITY_ANDROID && EMBERKEEP_TEST_SHOP && !UNITY_EDITOR
+        internal bool Testing => Application.identifier.EndsWith(".testshop",StringComparison.Ordinal);
+#else
         internal bool Testing => Application.isEditor;
+#endif
         internal bool Funding { get; private set; }
         bool offersAds;
         internal bool OffersAds
@@ -42,6 +46,11 @@ namespace Emberkeep
         internal int AvailableDiamonds => OwnershipKnown && string.IsNullOrEmpty(progress.Pending)?progress.Paid.diamonds:0;
         internal bool OwnershipKnown => Available && (Testing || AuthenticationService.Instance.IsAuthorized &&
             AuthenticationService.Instance.PlayerId==progress.Paid.player);
+
+        // Local recipes stay available offline. A pending inventory debit
+        // reserves its earned contribution until the store has resolved it.
+        internal bool CanForge(Gear slot) => string.IsNullOrEmpty(progress.Pending) && progress.CanCraft(slot)
+            && (!progress.NeedsMaterials(slot) || OwnershipKnown);
 
         internal KeeperStore(SkyProgress progress)
         {
@@ -61,7 +70,7 @@ namespace Emberkeep
             if(Testing)
             {
                 ready=true;
-                Status("Editor test shop. Simulated purchases only.");
+                Status("Simulated purchases only. Saved on this device.");
                 return;
             }
             if(Application.platform!=RuntimePlatform.Android) return;
@@ -260,14 +269,17 @@ namespace Emberkeep
             if(Testing)
             {
                 var snapshot=progress.Paid;
-                snapshot.player="editor";
+                snapshot.player=Application.isEditor?"editor":"tablet-test";
                 snapshot.version++;
                 switch((Goods)index)
                 {
                     case Goods.Mortar: snapshot.mortar=true; break;
                     case Goods.Shield: snapshot.shield=true; break;
                     case Goods.RemoveAds: snapshot.removeAds=true; break;
-                    case Goods.Materials: snapshot.gold+=600; snapshot.ore+=14; break;
+                    case Goods.Materials:
+                        snapshot.gold=SkyProgress.AddSupplies(snapshot.gold,600);
+                        snapshot.ore=SkyProgress.AddSupplies(snapshot.ore,14);
+                        break;
                     case Goods.Guardian: snapshot.guardian=true; break;
                     case Goods.Pass: snapshot.pass=true; break;
                 }
@@ -284,7 +296,7 @@ namespace Emberkeep
         internal async void Restore()
         {
             if(!Available) return;
-            if(Testing) { Status("Test inventory loaded from this editor."); return; }
+            if(Testing) { Status("Test inventory is saved on this device."); return; }
             Status("Checking purchases...",true);
             try
             {
@@ -306,7 +318,7 @@ namespace Emberkeep
             var request=new StoreRequest {player=progress.Paid.player,operation=Guid.NewGuid().ToString("N")};
             if(gear is Gear item)
             {
-                if(!progress.CanCraft(item)) { complete(false); return; }
+                if(!CanForge(item)) { complete(false); return; }
                 request.gear=(int)item;
                 request.rank=progress.Rank(item)+1;
                 request.earnedGold=Math.Min(progress.EarnedGold,progress.GoldCost(item));

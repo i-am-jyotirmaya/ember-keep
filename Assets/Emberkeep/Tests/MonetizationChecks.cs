@@ -55,6 +55,55 @@ namespace Emberkeep
             profile.FinishSpend(request,converted);
             Check(profile.Wallet.Local==15 && profile.Wallet.Balance==15,"Legacy recovery or offline balance");
 #if UNITY_EDITOR
+            // No billing service or persistent save is used by these fixtures.
+            var supplies=new SkyProgress(book,@"{""cleared"":8,""gold"":80,""ore"":1,
+                ""walletImported"":true,""diamonds"":0}");
+            using var workshop=new KeeperStore(supplies);
+            workshop.Initialize();
+            Check(!workshop.CanForge(Gear.Basket) && supplies.Wallet.Balance==0,"Unfunded recipe or wallet");
+            workshop.Buy((int)Goods.Materials);
+            Check(workshop.CanForge(Gear.Basket) && supplies.Gold==680 && supplies.Ore==15,
+                "Supplies missing or double counted");
+            int crafts=0;
+            workshop.Spend(Gear.Basket,()=>crafts++);
+            Check(crafts==1 && supplies.Rank(Gear.Basket)==1 && supplies.Gold==560 && supplies.Ore==13 &&
+                supplies.EarnedGold==0 && supplies.EarnedOre==0 && string.IsNullOrEmpty(supplies.Pending),
+                "Mixed craft did not debit 120 gold and 2 ore exactly once");
+            var restored=new StoreBalance { player="editor",version=6,gold=450,ore=8,diamonds=7,pass=true };
+            restored.crafted[(int)Gear.Basket]=1;
+            for(int i=0;i<2;i++)
+            {
+                supplies.SetBalance(restored);
+                supplies.CheckPass();
+            }
+            supplies.SetBalance(new StoreBalance { player="editor",version=5,gold=4000,ore=300,diamonds=80 });
+            Check(supplies.Gold==550 && supplies.Ore==11 && supplies.Wallet.Balance==10,
+                "Repeated restore or stale callback changed totals");
+            supplies.Pending="in flight";
+            Check(!workshop.CanForge(Gear.Carriage) && supplies.Wallet.Balance==3,
+                "Pending debit allowed another craft or exposed store diamonds");
+            supplies.Pending="";
+            Check(workshop.CanForge(Gear.Carriage) && supplies.Wallet.Balance==10,"Inventory did not recover");
+            var maxed=new SkyProgress(book,@"{""gold"":2147483647,""ore"":2147483647,
+                ""walletImported"":true,""diamonds"":2147483647,""cleared"":8}");
+            using var high=new KeeperStore(maxed);
+            high.Initialize();
+            high.Buy((int)Goods.Materials);
+            high.Buy((int)Goods.Pass);
+            Check(maxed.Gold==int.MaxValue && maxed.Ore==int.MaxValue && maxed.Wallet.Balance==int.MaxValue,
+                "Large balance wrapped on delivery");
+            var local=new SkyProgress(book);
+            using var test=new KeeperStore(local);
+            test.Initialize();
+            Check(test.Testing && !test.CanConnect && test.Available,"Simulation connected to billing");
+            for(int i=0;i<test.OfferCount;i++)
+            {
+                Check(test.Price(i)!="","Missing test price");
+                test.Buy(i);
+            }
+            var reopened=new SkyProgress(book,JsonUtility.ToJson(local.data));
+            Check(reopened.Owned(Goods.Guardian) && reopened.Owned(Goods.Pass) &&
+                reopened.Gold==600 && reopened.Ore==14,"Simulated inventory was lost on restart");
             using var shop=new KeeperStore(profile);
             shop.Initialize();
             Check(shop.OfferCount==5 && profile.Wallet.Balance==33,"Store eligibility or balance");

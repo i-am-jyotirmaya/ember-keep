@@ -11,6 +11,7 @@ Shader "Emberkeep/Glaze"
         _Iris ("Dragon pupil travel", Vector) = (0,0,0,0)
         [HideInInspector] _IslandScale ("Island scales", Vector) = (0,0,0,0)
         [HideInInspector] _IslandAccent ("Island highlights", Vector) = (0,0,0,0)
+        _Fleece ("Pip combed fur", 2D) = "gray" {}
         _Actor ("Blink, intent, worry, part", Vector) = (0,0,0,0)
         _Look ("Head angles and clock", Vector) = (0,0,0,0)
         _Act ("Jaw, ear fold, flinch, stride", Vector) = (0,0,0,0)
@@ -36,18 +37,25 @@ Shader "Emberkeep/Glaze"
         {
             ZWrite On Cull Off
             HLSLPROGRAM
+            #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Pixel
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            #include "KeepLighting.hlsl"
+            TEXTURE2D(_KeepRelief);
+            SAMPLER(sampler_KeepRelief);
+            TEXTURE2D(_KeepShadows);
+            SAMPLER(sampler_KeepShadows);
             TEXTURE2D(_Patina);
             SAMPLER(sampler_Patina);
             TEXTURE2D(_Scutes);
             SAMPLER(sampler_Scutes);
+            TEXTURE2D(_Fleece); SAMPLER(sampler_Fleece);
             TEXTURE2D(_Plume);
             SAMPLER(sampler_Plume);
             CBUFFER_START(UnityPerMaterial)
-                float4x4 _HideSpace;
+                float4x4 _HideSpace, _Seat;
                 float4 _HenPose, _HenStep;
                 float4 _Actor, _Look, _Act, _Sight, _Breeze, _Reach;
                 float4 _Flex;
@@ -69,6 +77,7 @@ Shader "Emberkeep/Glaze"
                 float3 normal : NORMAL;
                 half4 color : COLOR;
                 float4 pose : TEXCOORD0;
+                float4 groom : TEXCOORD1;
             };
             struct Surface
             {
@@ -78,6 +87,7 @@ Shader "Emberkeep/Glaze"
                 half4 ink : COLOR;
                 float3 local : TEXCOORD2;
                 float3 hide : TEXCOORD3;
+                float3 fiber : TEXCOORD4;
             };
             Surface Vert(Attributes i)
             {
@@ -120,7 +130,8 @@ Shader "Emberkeep/Glaze"
                     local.z+=.115*local.x*cos(wave);
                 }
                 if (_HenPose.w > .5) HenMotion(local,i.normal,i.pose);
-                if (_Actor.w > .5) PipPose(local,i.normal,i.pose);
+                o.fiber=float3(i.groom.xy,i.groom.z>=1 && i.groom.z<=2 ? 1 : 0);
+                if (_Actor.w > .5) PipPose(local,i.normal,i.pose,i.groom.w);
                 // Phase lags along the cloth. Pin the knot, let the bias-cut
                 // hems curl, and carry the surface normals along the folds.
                 if (_Breeze.w > .5)
@@ -198,8 +209,10 @@ Shader "Emberkeep/Glaze"
                 float gloss = .115;
                 float rimGain = .33;
                 float snowCover=0;
+                half baked=1;
                 if (_Finish == 1)
                 {
+                    gloss=.018;
                     // Project the same stone grain over the caps, sides and faces.
                     float3 w = pow(abs(n),4);
                     w /= max(.001,w.x+w.y+w.z);
@@ -222,6 +235,26 @@ Shader "Emberkeep/Glaze"
                     n=normalize(n+float3(pits.g-.5,pits.r-.5,.0)*.19);
                     albedo = lerp(albedo,float3(.30,.38,.15)*(.37+stone.g*1.2+stone.r*.45),moss);
                     n = normalize(n+float3(stone.g-.5,stone.r-.5,stone.a-.5)*.41);
+                    if(_KeepQuality>.5 && p.y<0)
+                    {
+                        half4 light=SAMPLE_TEXTURE2D(_KeepShadows,sampler_KeepShadows,
+                            float2(.5+p.x/34,(p.y+3.8)/1.75));
+                        baked=light.r;
+                        albedo*=1-light.b*half3(.32,.24,.38);
+                    }
+                    if(_KeepQuality>1.5)
+                    {
+                        // Wrap the cut-stone trim over the coping and towers.
+                        // Explicit gradients keep the mip level continuous at the fold.
+                        float2 tile=float2(p.x*.29+p.z*.09,p.y*.62+p.z*.39);
+                        half4 cut=SAMPLE_TEXTURE2D_GRAD(_KeepRelief,sampler_KeepRelief,
+                            float2(tile.x,.006+frac(tile.y)*.488),ddx(tile)*float2(1,.488),ddy(tile)*float2(1,.488));
+                        half weight=.28h+.72h*neutral;
+                        half2 slope=(cut.rg-.5h)*weight;
+                        n=normalize(n+float3(slope.x,slope.y*(1-abs(n.y)),slope.y*abs(n.y))*.74);
+                        albedo*=1+weight*((cut.b-.53h)*.49h-.42h*cut.a);
+                        gloss+=.045h*cut.b;
+                    }
                     if (_Festival==1)
                     {
                         // Snow gathers on ledges and shingles. Vertical mortar
@@ -232,7 +265,6 @@ Shader "Emberkeep/Glaze"
                     if (_Festival==2)
                         albedo=lerp(albedo,float3(.38,.62,.23),.69*moss);
                     rimGain = .085;
-                    gloss = .018;
                 }
                 else if (_Finish == 2)
                 {
@@ -274,6 +306,23 @@ Shader "Emberkeep/Glaze"
                     n=normalize(n+float3(.68*(grain-.5),.0,.17*(timber.g-.5)));
                     rimGain = .05;
                     gloss = .035;
+                    if(_KeepQuality>.5)
+                    {
+                        half4 light=SAMPLE_TEXTURE2D(_KeepShadows,sampler_KeepShadows,
+                            float2(.5+p.x/34,(p.z-8)/4.5));
+                        baked=light.g;
+                        // Pressed wheel tracks collect dust along worn edges.
+                        albedo*=1-light.a*half3(.31,.29,.22);
+                        if(_KeepQuality>1.5)
+                        {
+                            half4 plank=SAMPLE_TEXTURE2D(_KeepRelief,sampler_KeepRelief,
+                                float2(p.x/3.4+seed*.14,.51+saturate((p.z-8)/4.5)*.48));
+                            float bevel=(p.x/.68-board)*seam;
+                            n=normalize(n+float3((plank.r-.5)*.49+bevel*.6,0,(plank.g-.5)*.45));
+                            albedo*=1+.42*(plank.b-.53)-.38*plank.a;
+                            gloss+=.06*light.a;
+                        }
+                    }
                 }
                 else if (_Finish == 5)
                 {
@@ -330,13 +379,26 @@ Shader "Emberkeep/Glaze"
                     }
                     else
                     {
-                        float2 flow=float2(uv.x+.14*sin(uv.y*13),uv.y);
-                        float4 strands=SAMPLE_TEXTURE2D(_Patina,sampler_Patina,flow*float2(3.1,.48));
-                        albedo *= .78+.13*surface.g+.30*strands.g;
-                        n=normalize(n+float3(strands.g-.5,.5-strands.b,strands.r-.5)*.26);
-                        energy=.72*smoothstep(.3,.91,albedo.b);
-                        rimGain=.57;
-                        gloss = .058;
+                        // UV1 follows the comb direction, independent of the
+                        // mouth corrective shape and the moving ear/cheek tips.
+                        if (i.fiber.z>.5 && _Sight.w>.5)
+                        {
+                            half3 silk=SAMPLE_TEXTURE2D(_Fleece,sampler_Fleece,i.fiber.xy).rgb-.5h;
+                            albedo*=1+.31*silk.r+.14*silk.b;
+                            n=normalize(n+float3(.07*silk.g,.21*silk.g,.06*silk.r));
+                            gloss=.048+.034*silk.b;
+                            rimGain=.69;
+                        }
+                        else
+                        {
+                            float2 flow=float2(uv.x+.14*sin(uv.y*13),uv.y);
+                            float4 strands=SAMPLE_TEXTURE2D(_Patina,sampler_Patina,flow*float2(3.1,.48));
+                            albedo *= .78+.13*surface.g+.30*strands.g;
+                            n=normalize(n+float3(strands.g-.5,.5-strands.b,strands.r-.5)*.26);
+                            energy=.72*smoothstep(.3,.91,albedo.b);
+                            rimGain=.57;
+                            gloss = .058;
+                        }
                     }
                 }
                 float edge = 1-saturate(dot(n,v));
@@ -349,6 +411,13 @@ Shader "Emberkeep/Glaze"
                 float rim = saturate(dot(n,normalize(float3(.64,.62,.51))));
                 col += float3(1,.72,.37)*pow(rim,3)*_Rim*rimGain;
                 col += float3(.13,.24,.32)*edge*edge*saturate(-n.x+.2)*rimGain;
+                col=KeepAtmosphere(col,i.view,n);
+                if(_KeepQuality>2.5 && (_Finish==3 || _Finish==2))
+                {
+                    half3 skyReflection=KeepReflection(reflect(-v,n));
+                    col+=skyReflection*gloss*(.16+.35*edge*edge);
+                }
+                col*=lerp(half3(.14,.17,.22),half3(1,1,1),baked);
                 if ((_Finish==1 || _Finish==2) && _Realm>.5)
                 {
                     // Keep the stone in the same light as the painted sky.

@@ -18,6 +18,7 @@ Shader "Emberkeep/Heartwood"
             #pragma fragment Pixel
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            #include "../Resources/Emberkeep/KeepLighting.hlsl"
             TEXTURE2D(_Patina);
             SAMPLER(sampler_Patina);
             CBUFFER_START(UnityPerMaterial)
@@ -142,6 +143,7 @@ Shader "Emberkeep/Heartwood"
                     col=lerp(col,stain,saturate(_Coat.w*.75));
                 }
                 if(_Cornea>.5) col=Amber(i.uv,sign(p.x));
+                col=KeepAtmosphere(col,i.view,n);
                 col=lerp(col,float3(1,.98,.76),_Flash);
                 #if !defined(UNITY_COLORSPACE_GAMMA)
                 col=SRGBToLinear(max(0,col));

@@ -7,11 +7,12 @@ namespace Emberkeep
 {
     // Attached marks use the projected head, jaw or torso as their frame of
     // reference. Broken fragments depart from the original point of contact.
-    internal sealed class EggImpacts
+    internal sealed partial class EggImpacts
     {
         struct Contact
         {
             public Element kind;
+            public Fireworks.Style style;
             public HitPart part;
             public Raider target;
             public Vector2 point, offset;
@@ -38,11 +39,13 @@ namespace Emberkeep
             _=>game.Belly
         };
 
-        public void Break(Siege g,Raider dragon,Vector2 point,Element kind,HitPart part)
+        public void Break(Siege g,Raider dragon,Shot shot,HitPart part)
         {
+            var point=shot.destination;
             var delta=Screen(point-Anchor(dragon,part),g.Width);
             contacts.Add(new Contact {
-                point=point,kind=kind,part=part,target=dragon,bank=dragon.Bank,size=dragon.Scale,
+                point=point,kind=shot.element,style=(Fireworks.Style)shot.outfit,
+                part=part,target=dragon,bank=dragon.Bank,size=dragon.Scale,
                 offset=delta/Max(1,dragon.Scale),
                 tilt=Sin(g.ShotsHit*3.75f+1)*12
             });
@@ -59,7 +62,7 @@ namespace Emberkeep
             }
         }
 
-        public void Draw(Siege game,Texture flame,Texture smoke,Texture stone)
+        public void Draw(Siege game,float time,Texture flame,Texture smoke,Texture stone)
         {
             foreach(var c in contacts)
             {
@@ -70,45 +73,49 @@ namespace Emberkeep
                 center+=rotated*c.target.Scale*Lerp(1,.72f,SmoothStep(0,1,t/.12f));
                 var origin=Screen(c.point,game.Width);
                 float size=Clamp(c.target.Scale,29,82);
+                float core=size*(c.part==HitPart.Torso?.73f:.59f);
                 float burstSize=Clamp(c.size,29,82);
                 float pop=.37f+.63f*SmoothStep(0,1,t/.073f)+.17f*Exp(-20*Abs(t-.08f));
                 float light=1-SmoothStep(0,1,t/.27f);
-                int color=c.kind==Element.Plain?Gold:Elements.Color(c.kind);
-                ink.Mark(ink.glow,center.x,center.y,3.6f*size*pop,color,light);
+                var dye=Fireworks.Palette(c.style);
+                int color=c.kind==Element.Plain?dye.hot:Elements.Color(c.kind);
+                ink.Mark(ink.glow,center.x,center.y,4.2f*core*pop,color,.79f*light);
 
                 switch(c.kind)
                 {
                     case Element.Plain:
-                        Splat(center,size,t,c.tilt-angle*Rad2Deg,pop);
+                        Splat(center,core,t,c.tilt-angle*Rad2Deg,pop);
                         break;
                     case Element.Thunder:
-                        Thunder(center,size,t,c.tilt,pop);
+                        Thunder(center,core,t,c.tilt,pop);
                         break;
                     case Element.Ice:
-                        ink.Mark(ink.ring,center.x,center.y,size*(.42f+8*t),0xc5ffff,light*.84f);
-                        ink.Mark(ink.glow,center.x,center.y,2*size,White,light);
+                        ink.Mark(ink.ring,center.x,center.y,core*(.42f+8*t),0xc5ffff,light*.84f);
+                        ink.Mark(ink.glow,center.x,center.y,2*core,White,light);
                         break;
                     case Element.Shock:
-                        Shock(center,size,t,c.tilt);
+                        Shock(center,core,t,c.tilt);
                         break;
                     case Element.Fire:
-                        ink.Stamp(flame,center.x,center.y-t*size,size*1.98f*pop,size*1.98f*pop,
+                        ink.Stamp(flame,center.x,center.y-t*core,core*1.98f*pop,core*1.98f*pop,
                             0xffdd81,1-SmoothStep(0,1,t/.39f),t*345);
                         break;
                     case Element.Earth:
-                        ink.Stamp(smoke,center.x,center.y,size*(1.5f+4*t),size*(1+3*t),
+                        ink.Stamp(smoke,center.x,center.y,core*(1.5f+4*t),core*(1+3*t),
                             0xab783d,.87f*(1-t/.49f),c.tilt);
                         break;
                 }
                 Scatter(c,origin,burstSize,flame,stone);
+                Burst(ink.Breath,time,c,dye,center,size,origin,burstSize);
             }
         }
 
         void Splat(Vector2 center,float s,float t,float tilt,float pop)
         {
-            float f=1-SmoothStep(0,1,(t-.44f)/.4f);
-            float slide=SmoothStep(0,1,(t-.13f)/.71f);
-            float width=2.03f*s*pop;
+            float f=.94f*(1-SmoothStep(0,1,(t-.27f)/.48f));
+            if(f<=0) return;
+            float slide=SmoothStep(0,1,(t-.12f)/.55f);
+            float width=2.03f*s*pop*(1-.17f*slide);
             float y=center.y+.27f*slide*s;
             // A pair of wet trails pulls down from the edge as the yolk slides.
             for(int i=0;i<2;i++)
@@ -136,7 +143,7 @@ namespace Emberkeep
         {
             float fade=1-SmoothStep(0,1,(t-.15f)/.29f);
             if(fade<=0) return;
-            float wave=Floor(t*16);
+            float wave=t*16;
             for(int i=0;i<5;i++)
             {
                 float a=tilt*Deg2Rad+2*PI*i/5+.24f*Sin(5*i+wave);
@@ -149,7 +156,9 @@ namespace Emberkeep
 
         void Scatter(Contact c,Vector2 origin,float s,Texture fire,Texture stone)
         {
-            int count=c.kind==Element.Ice?16:c.kind==Element.Thunder?6:10;
+            // A few shell or elemental fragments share the space with the
+            // outfit particles. Keep the elemental cue strongest at the core.
+            int count=c.kind==Element.Ice?8:c.kind==Element.Plain?4:5;
             for(int i=0;i<count;i++)
             {
                 // Golden-angle spread, with a stable spin and flight time for each piece.
@@ -158,10 +167,10 @@ namespace Emberkeep
                 float t=c.age;
                 float f=Clamp01(1-t/(.38f+.26f*variation));
                 if(f<=0) continue;
-                float r=(1-Exp(-5*t))*(1.27f+variation*1.37f);
+                float r=(1-Exp(-5*t))*(1.12f+variation*.92f);
                 var p=origin+s*(Direction(a)*r+Vector2.up*t*(c.kind==Element.Fire?-2.7f:t*4.1f-.62f));
                 float spin=-a*Rad2Deg+t*(i%2==0?360:-470);
-                float d=s*(.24f+.34f*variation)*Sqrt(f);
+                float d=s*(.2f+.28f*variation)*Sqrt(f);
                 float opacity=Min(1,f*4);
                 switch(c.kind)
                 {
@@ -174,7 +183,7 @@ namespace Emberkeep
                         ink.Stamp(star,p.x,p.y,.62f*d,.84f*d,0xffffff,opacity,spin);
                         break;
                     case Element.Fire:
-                        ink.Stamp(fire,p.x,p.y,1.22f*d,1.48f*d,0xffdf83,opacity,spin);
+                        ink.Stamp(fire,p.x,p.y,.84f*d,1.1f*d,0xffdf83,opacity*.84f,spin);
                         break;
                     case Element.Earth:
                         ink.Stamp(stone,p.x,p.y,d,d*.85f,0xffe4ae,opacity,spin);

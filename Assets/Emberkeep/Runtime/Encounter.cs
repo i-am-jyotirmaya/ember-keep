@@ -18,14 +18,14 @@ namespace Emberkeep
         }
 
         public static readonly Encounter[] All={
-            new(Species.Cinder,40,0),
-            new(Species.Glacia,56,1),
-            new(Species.Vesper,76,2),
-            new(Species.Bramble,80,0),
-            new(Species.Volta,80,1),
+            new(Species.Cinder,24,0),
+            new(Species.Glacia,40,1),
+            new(Species.Vesper,56,2),
+            new(Species.Bramble,68,0),
+            new(Species.Volta,60,1),
             new(Species.Cinder,52,0,Species.Glacia,48),
-            new(Species.Bramble,56,1,Species.Volta,56),
-            new(Species.Vesper,64,2,Species.Glacia,64)
+            new(Species.Bramble,40,1,Species.Volta,40),
+            new(Species.Vesper,56,2,Species.Glacia,56)
         };
 
         public string Label => Pair ? first+" + "+second : first.ToString();
@@ -62,6 +62,7 @@ namespace Emberkeep
 
         readonly bool paired;
         readonly System.Random random;
+        readonly Mission mission;
         int volley,remaining;
         int bossRegion=-1,voice;
         bool enraged;
@@ -72,17 +73,19 @@ namespace Emberkeep
         // Preserve the old third-duel timebase, slowed by eight percent.
         internal const float VesperSpeed=.92f;
 
-        public Raider(Species species,int slot,int hp,bool pair,System.Random random)
+        public Raider(Species species,int slot,int hp,bool pair,System.Random random,Mission mission)
         {
             Kind=species; Name=species.ToString().ToUpperInvariant();
             Slot=slot; MaxHealth=Health=hp; paired=pair; this.random=random;
+            this.mission=mission;
             Plan();
-            next=(species==Species.Cinder?1.85f:1.62f)+slot*1.47f;
+            next=(species==Species.Cinder?1.85f:1.62f)+slot*1.47f+.8f*mission.Grace;
         }
 
         void Plan(bool cycle=false)
         {
-            bool special=volley%(enraged?2:3)==1;
+            bool firstDuel=mission.Grace==1;
+            bool special=firstDuel?volley%4==2:volley%(enraged?2:3)==1;
             var source=bossRegion switch {
                 4 or 6=>Species.Vesper,
                 8=>(Species)(voice%5),
@@ -100,10 +103,12 @@ namespace Emberkeep
             } : Elements.Attack((int)Kind,volley);
             windup=special?1.06f:Kind switch {
                 Species.Cinder=>.72f, Species.Bramble=>.63f, Species.Vesper=>.39f, _=>.51f };
+            windup+=.18f*mission.Grace;
             remaining=special ? (source==Species.Glacia && bossRegion!=2?3:1) : Kind switch {
                 Species.Glacia=>2, Species.Vesper=>volley%2==0?2:1,
                 Species.Volta=>2,_=>1
             };
+            if(mission.Grace>=.75f) remaining=Min(remaining,special?2:1);
         }
 
         void Steer(float dt)
@@ -139,12 +144,21 @@ namespace Emberkeep
                 return;
             }
 
+            if(game.Escorting)
+            {
+                Gape=Focus=Charge;
+                clock+=dt*.68f;
+                angle+=dt*.83f;
+                height+=dt*.92f;
+                Pose(game);
+                return;
+            }
             float old=next;
             next-=dt*Status.AttackRate;
             Charge=Clamp01(1-next/windup);
             Gape=Max(Charge,Gape);
             Focus=Max(Focus,Clamp01(Charge*1.32f));
-            float travel=dt*Status.Movement;
+            float travel=dt*Status.Movement*(1-.32f*mission.Grace);
             if(Kind==Species.Vesper)
             {
                 travel*=VesperSpeed;
@@ -220,8 +234,10 @@ namespace Emberkeep
                     break;
                 default:
                     // Volta snaps between alternating high and low perches.
-                    int step=FloorToInt(t/1.23f);
-                    float dash=SmoothStep(0,1,Repeat(t,1.23f)/.76f);
+                    // Leave a full egg flight between dashes, especially at the first meeting.
+                    float beat=mission.watch?1.23f:Lerp(1.86f,1.53f,mission.region/8f);
+                    int step=FloorToInt(t/beat);
+                    float dash=SmoothStep(0,1,Repeat(t,beat)/(mission.watch?.76f:.82f));
                     float Perch(int i)=>.30f*Sin(2.36f*i+.4f);
                     x=Lerp(Perch(step),Perch(step+1),dash);
                     y=342+104*Cos(PI*(step+dash));

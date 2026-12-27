@@ -146,7 +146,7 @@ namespace Emberkeep
             for(int i=0;i<Round;i++) ApplyChoice(i,(point.choices&(1<<i))!=0);
             Health=point.halfHearts*.5f;
             Eggs=StartingEggs;
-            Score=point.score;
+            Score=scoreAtStart=point.score;
             Bonus=point.bonus;
             ShotsFired=point.fired;
             ShotsHit=point.hits;

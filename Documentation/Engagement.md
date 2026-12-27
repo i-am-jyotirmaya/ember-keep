@@ -8,11 +8,11 @@ The sticker book and replay captures use a disposable Unity profile. The notific
 
 ## Try it on Android
 
-1. Open **World Map** and tap the book at the bottom. Clear chapter 1 to unlock a daily task. **Find Fight** previews Cinder, an unlocked fight with hens, eggs and attacks to reflect. You can play any real fight.
-2. Land eight direct egg hits, catch two live hens or reflect two attacks, depending on the task. Practice, roasted hens and damage over time do not count. Partial progress survives a loss and an app restart. Finish a task to earn one automatic stamp.
+1. Choose [**Play → Daily Missions**](../docs/product-validation/evidence/home/README.md). The older linked APK has a book at the bottom of World Map. Select **View Chapter 1** to preview the first fight. Clear it to unlock a daily mission. **Find Fight** previews Cinder, an unlocked fight with hens, eggs and attacks to reflect. **Back** returns to the sticker book. You can play any real fight.
+2. Land eight direct egg hits, catch two live hens or reflect two attacks, depending on the task. Practice, roasted hens and damage over time do not count. Partial progress survives a loss and an app restart. The progress bar fills once per qualifying action. Finish the mission to earn one automatic stamp. **Stamp Earned** stays visible until the next local day.
 3. Collect five stamps for an elemental egg decal. Fire, Ice, Shock, Thunder and Earth unlock in order. Missing a day costs nothing. Decals decorate the book and leave the wallet and combat stats unchanged.
 4. On a final-stage win that still has a missing star, tap **Preview Replay** to inspect the stage. You can earn the 70% accuracy and three-heart, no-revive bonuses on different wins. Older two-star saves with an unknown bonus show both rules. Previewing never starts combat automatically.
-5. Open the reminder button at the bottom right of the map. Choose an hour from 9 am to 8 pm. Turn on a daily task or festival reminder, or request a one-time reminder for a specific save. **Change** cycles among available saves. Android can ask permission the first time you opt in. **Turn All Off** cancels the pending request.
+5. Choose **Daily Missions → Reminders**. Choose an hour from 9 am to 8 pm. Turn on a daily task or festival reminder, or request a one-time reminder for a specific save. **Change** cycles among available saves. Android can ask permission the first time you opt in. **Turn All Off** cancels the pending request.
 
 ### Test without waiting overnight
 
@@ -24,7 +24,7 @@ Tap the notification to return to the map or the selected saved destination. The
 
 - Preferences and stamps stay in the local SkyProgress profile. Device reminders default to off. They use [Unity Mobile Notifications](https://docs.unity3d.com/Packages/com.unity.mobile.notifications@2.5/manual/Android.html) on Android. No remote push server, internet access, exact alarm permission or advertising consent is needed.
 - On backgrounding the game, queue at most one alert. A requested save has priority, then the opening day of a festival, then a daily challenge. Giving festivals precedence on opening day keeps daily reminders from hiding every festival. The scheduler targets a minimum of 24 hours between reminders and a maximum of two in seven days. The Android delivery time can differ from the target.
-- On return, cancel the old schedule and check the saved notification identity. A tap waits for startup and privacy screens to finish. A stale destination falls back to the map. A fight or story already in progress takes priority. Finishing or abandoning a save invalidates its reminder.
+- On return, cancel the old schedule and check the saved notification identity. A tap waits for startup, privacy choices and entry to Home. A stale destination falls back to the map. A fight or story already in progress takes priority. Finishing or abandoning a save invalidates its reminder.
 - Campaign, Night Watch and map stage saves have separate destinations. A Watch reminder preserves a pending perk choice. Festival dates follow the local [calendar](../Assets/Emberkeep/Resources/Emberkeep/FestivalCalendar.asset), including the winter window that crosses New Year.
 - A daily task uses the local date at the start of a duel. The next day starts after the duel. A backward clock change cannot grant a second stamp for the same day.
 

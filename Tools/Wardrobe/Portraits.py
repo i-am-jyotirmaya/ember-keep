@@ -1,13 +1,16 @@
 """Regenerate wardrobe portraits from Unity meshes and palette.
 Use blender -b --factory-startup -P Portraits.py -- /path/to/DragonSlayer2D
-PNG output is written next to this script.
+For Pip V2, export the rider and gear first, then add -- v2 from the repo root.
+V1 writes here. V2 writes into Temp/OutfitsV2.
 """
 import bpy, numpy as np, mathutils as mu, re,sys
 from math import radians, cos,sin
 from pathlib import Path
 from mathutils import Matrix,Vector,Quaternion
 here=Path(__file__).resolve().parent
-root=((Path(sys.argv[-1]) if '--' in sys.argv else Path.cwd())/'Assets/Emberkeep').resolve()
+v2='--' in sys.argv and sys.argv[-1]=='v2'
+root=((Path(sys.argv[-1]) if '--' in sys.argv and not v2 else Path.cwd())/'Assets/Emberkeep').resolve()
+target_dir=Path.cwd()/'Temp/OutfitsV2' if v2 else here
 bpy.ops.wm.read_factory_settings(use_empty=True)
 def read(path):
  s=path.read_text()
@@ -40,13 +43,30 @@ def recolor(skin,c):
  c[orange,:3]=fur*r[orange,None]/242
  c[blue,:3]=barrel*b[blue,None]/123
  return c.clip(0,255)
+def rider(path,skin):
+ # Pip V2 uses Blender's pose regions to isolate the head and remove the flight cap.
+ with path.open('rb') as f:
+  count,index=np.fromfile(f,'i',2)
+  data=np.fromfile(f,'f',14*count).reshape(-1,14)
+  c=np.fromfile(f,'B',count*4).reshape(-1,4).astype(float)
+  i=np.fromfile(f,'i',index).reshape(-1,3)
+ mask=data[:,12]
+ use=(data[:,6]>0)&(data[:,6]<=13)&(data[:,6]!=12)
+ if skin:
+  use&=mask>=0
+  fur=np.array(list(bytes.fromhex(palettes[skin][0])))
+  blend=np.where(mask>=1,np.clip(2-mask,0,1),0)[:,None]
+  c[:,:3]+=blend*(fur*c[:,0:1]/242-c[:,:3])
+ i=i[use[i].all(axis=1)]
+ return data[:,:6],c.clip(0,255),i
+
 scene=bpy.context.scene
 camdata=bpy.data.cameras.new('Camera')
 cam=bpy.data.objects.new('Look',camdata)
 scene.collection.objects.link(cam)
 scene.camera=cam
 
-yaw=radians(26)
+yaw=radians(16 if v2 else 26)
 dir=Vector((sin(yaw),cos(yaw),.082)).normalized()
 cam.data.type='ORTHO'
 rot=(-dir).to_track_quat('-Z','Y')@Quaternion((0,0,1),radians(-4))
@@ -76,11 +96,15 @@ area(1,3,-.38,27,(1,.87,.93))
 for skin in range(8):
  points=[]
  col=bpy.data.collections.new('Skin '+str(skin));scene.collection.children.link(col)
- for source in [root/'Meshes/Pip/Pip.asset',root/'Resources/Emberkeep/Outfits'/f'{skin}_Pip.regalia']:
+ sources=[root/'Meshes/Pip/Pip.asset',root/'Resources/Emberkeep/Outfits'/f'{skin}_Pip.regalia']
+ if v2: sources=[Path.cwd()/'Temp/PipV2/Pip.bin',target_dir/f'{skin}_Hat.regalia']
+ for source in sources:
   if source.suffix=='.regalia':
    with open(source,'rb') as f:
     count,index=np.fromfile(f,'i',2);v=np.fromfile(f,'f',6*count).reshape(-1,6)
     c=np.fromfile(f,'B',count*4).reshape(-1,4);i=np.fromfile(f,'i',index).reshape(-1,3)
+  elif v2:
+   v,c,i=rider(source,skin)
   else:
    v,c,i=read(source)
 
@@ -110,6 +134,6 @@ for skin in range(8):
  lo=frame.min(axis=0);hi=frame.max(axis=0)
  cam.location=rot@Vector((lo+hi)*.5)+dir*9
  cam.data.ortho_scale=1.058*max((hi-lo)[:2])
- scene.render.filepath=str(here/(str(skin)+'.png'))
+ scene.render.filepath=str(target_dir/(str(skin)+('_Portrait.png' if v2 else '.png')))
  bpy.ops.render.render(write_still=True)
  col.hide_render=True

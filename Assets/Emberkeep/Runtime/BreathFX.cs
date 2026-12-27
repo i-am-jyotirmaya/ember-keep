@@ -11,7 +11,13 @@ namespace Emberkeep
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class BreathFX : Graphic
     {
-        enum Brush { Flame, Frost, Rock, Crystal, Shard, Smoke, Light }
+        // Horizontal UV slots are decoded by Breath.shader and Powder.hlsl.
+        internal enum Brush
+        {
+            Flame, Frost, Rock, Crystal, Shard, Smoke, Light, Vapor, Ignition,
+            Ribbon, Spark, Moon, Petal, Flake, Bolt, Ember, Star, Jewel, Ring,
+            Feather, Blossom, Prism, Ruby
+        }
 
         struct Cast
         {
@@ -21,8 +27,23 @@ namespace Emberkeep
             public bool special;
         }
 
+        struct Gas
+        {
+            public Vector2 center,up;
+            public Brush brush;
+            public float width,height,alpha;
+            public int tint,style;
+        }
+        struct Knot
+        {
+            public Vector2 center,span;
+            public Color32 color;
+            public bool first;
+        }
+        readonly List<Knot> knots=new(128);
+        readonly List<Gas> gas=new(160);
         readonly List<Cast> casts=new(12);
-        internal bool Active => casts.Count>0;
+        internal bool Active => casts.Count+gas.Count+knots.Count>0;
         static readonly Vector2 Sky=new(0,-1);
         static readonly int Clock=Shader.PropertyToID("_Clock");
         Texture2D noise;
@@ -59,20 +80,44 @@ namespace Emberkeep
 
         internal void Begin()
         {
-            if(casts.Count==0) return;
+            if(!Active) return;
+            knots.Clear();
+            gas.Clear();
             casts.Clear();
             SetVerticesDirty();
         }
 
-        void Add(Cast cast,float seconds)
+        void SetClock(float seconds)
         {
-            if(casts.Count==0)
+            if(!Active)
             {
                 time=seconds;
                 paint.SetFloat(Clock,time);
                 SetVerticesDirty();
             }
+        }
+
+        void Add(Cast cast,float seconds)
+        {
+            SetClock(seconds);
             casts.Add(cast);
+        }
+
+        internal void Puff(float seconds,Brush brush,Vector2 center,Vector2 up,float width,float height,
+            int tint,float opacity,int style=0)
+        {
+            if(opacity<.005f || width<.2f || height<.2f) return;
+            SetClock(seconds);
+            gas.Add(new Gas{center=center,up=up,width=width,height=height,alpha=opacity,
+                tint=tint,brush=brush,style=style});
+        }
+
+        // Supply a continuous pair of edges at each sample. Sharing the
+        // seam keeps a curved wake free of overlapping, over-bright joints.
+        internal void Thread(float seconds,Vector2 center,Vector2 halfWidth,int tint,float alpha,bool first)
+        {
+            SetClock(seconds);
+            knots.Add(new Knot{center=center,span=halfWidth,color=C(tint,alpha),first=first});
         }
 
         internal void Kindle(Vector2 lip,float size,float seconds)
@@ -92,13 +137,24 @@ namespace Emberkeep
             tail.x*=g.Width;
             center.x*=g.Width;
             Add(new Cast{point=center,back=tail.sqrMagnitude>1 ? tail.normalized:Sky,
-                wake=SmoothStep(0,1,tail.magnitude/size),
+                wake=SmoothStep(0,1,tail.magnitude/size)*(shot.spell==Spell.Riposte?.18f:1),
                 size=size,age=age,kind=shot.element,special=shot.technique is Technique.Fault or Technique.Inferno},seconds);
         }
 
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
+            foreach(var puff in gas)
+                Stamp(mesh,puff.brush,puff.center,puff.width,puff.height,puff.tint,puff.alpha,puff.up,puff.style);
+            foreach(var k in knots)
+            {
+                int i=mesh.currentVertCount;
+                Corner(mesh,k.center-k.span,k.color,Brush.Ribbon,0,0);
+                Corner(mesh,k.center+k.span,k.color,Brush.Ribbon,1,0);
+                if(k.first) continue;
+                mesh.AddTriangle(i-2,i-1,i);
+                mesh.AddTriangle(i,i-1,i+1);
+            }
             foreach(var c in casts)
             {
                 if(c.age<0) Flight(mesh,c);
@@ -115,17 +171,19 @@ namespace Emberkeep
         }
 
         static void Stamp(VertexHelper mesh,Brush brush,Vector2 p,float width,float height,
-            int tint,float alpha,Vector2 up)
+            int tint,float alpha,Vector2 up,int style=0)
         {
             if(alpha<.005f || width<.2f || height<.2f) return;
             var across=Vector2.Perpendicular(up)*(.5f*width);
             var along=up*(.5f*height);
             int i=mesh.currentVertCount;
             Color32 color=C(tint,alpha);
-            Corner(mesh,p-along-across,color,brush,0,0);
-            Corner(mesh,p+along-across,color,brush,0,1);
-            Corner(mesh,p+along+across,color,brush,1,1);
-            Corner(mesh,p-along+across,color,brush,1,0);
+            // Each vertical UV band carries one outfit in the same material.
+            float v=2*style;
+            Corner(mesh,p-along-across,color,brush,0,v);
+            Corner(mesh,p+along-across,color,brush,0,v+1);
+            Corner(mesh,p+along+across,color,brush,1,v+1);
+            Corner(mesh,p-along+across,color,brush,1,v);
             mesh.AddTriangle(i,i+1,i+2);
             mesh.AddTriangle(i,i+2,i+3);
         }

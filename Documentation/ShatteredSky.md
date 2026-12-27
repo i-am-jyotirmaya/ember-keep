@@ -2,15 +2,19 @@
 
 The [Chronicles update](Chronicles/README.md) adds the stage picker, full nine-book reader, new dragon geometry, boss moves, island landscapes and music. This page records the earlier release and still describes the forge, store and payment setup.
 
-[Android test APK](../Builds/Android/Emberkeep-ShatteredSky.apk) · [World map](WorldMap.png) · [Permanent gear](PermanentGear.png) · [Night Watch](NightWatch.png) · [Editor shop](TestShop.png) · [Final illustration, spoilers](EndOfBook.png)
+[Android test build](../README.md#rebuild-and-test) · [World map](WorldMap.png) · [Permanent gear](PermanentGear.png) · [Night Watch](NightWatch.png) · [Editor shop](TestShop.png) · [Final illustration, spoilers](EndOfBook.png)
 
 ## Start playing
 
-Press Play in the open Unity project, then choose **World Map** or press **W**. Pick an island and use the arrows to browse missions. **Continue** resumes a saved Evening Bell adventure. The second button starts a separate replay from the beginning of that fight. **Story** on the title screen still opens the original 24-page book.
+In Unity Play Mode, choose **Play → Campaign** or press Enter, then W. Pick an island and use the arrows to browse missions. **Continue** opens the Evening Bell checkpoint when one exists. After Book I it previews the current stage. **Menu → Story** opens the complete illustrated library.
 
-On the map, Tab cycles through the four tabs, left and right change selection, and up and down jump between islands. Enter or Space activates the gold button, 2 activates the blue alternative and Esc goes back. On a controller, open the map with the left shoulder. Use the shoulders for tabs, D-pad to browse, south to select, west for the alternative and east to go back. All actions have on-screen buttons.
+The [Home layout](../docs/product-validation/evidence/home/README.md) keeps destinations on the left. Choose an island to see its chapters, then tap a stage to preview it. **Read This Book** and **Read All Nine Books** are on the Books page. **Read Chapter** stays available beside saved fights. Closing a reading session restores the original selection and scroll position.
 
-**The campaign has 88 missions and 167 combat stages.** Book I retains the eight original duels, story, practice and temporary upgrade choices. Cinderfall adds nine single fights and a three-stage finale. Each of the next seven islands has nine two-stage missions and a three-stage finale. Stage wins save immediately. Leaving a fight returns to the start of that stage. After a book, select its boss and choose **Read Book Ending** to revisit the illustration.
+Use Tab or the shoulder buttons to switch destinations. Use arrows or the D-pad to browse. Enter or Space activates the gold button. Press 2 for the secondary action or R for the reading button. On a controller, use south to select, west for the alternative and the right stick button for reading. Esc or east goes back one step. **Home** leaves the destination directly.
+
+**The campaign has 88 numbered chapters, 167 regular stages and 9 optional flock escorts.** Each book includes [moving bells, a linked dragon pair and a flock escort](BattleReview.md#special-encounters). The [escort card](../docs/product-validation/evidence/campaign-escorts/README.md) sits between Chapters 4 and 5. Continue from Chapter 4 to see it, or select it in any unlocked book. You can go straight to Chapter 5 and return for the escort later. Completed escorts stay available for replay without interrupting progression again.
+
+Book I keeps its story, practice and temporary upgrade choices. Cinderfall adds nine single fights and a three-stage finale. Each of the next seven islands has nine two-stage missions and a three-stage finale. Stage wins save immediately. Leaving a fight returns to the start of that stage. Use **Read This Book** to revisit the full story, including its ending.
 
 | Book | Missions | What changes |
 | --- | --- | --- |
@@ -27,6 +31,12 @@ On the map, Tab cycles through the four tabs, left and right change selection, a
 Each mission awards up to three stars on its **final stage** for victory, at least 70% egg accuracy and finishing with at least three hearts without a revive. Stars persist across wins. You can earn accuracy and hearts on separate final-stage wins. First clears earn gold and ore. Intermediate stages and repeat clears pay 15 gold each. The new guardians use the existing dragon rigs, with different names, auras, attacks and phase changes. The map, story text and nine ending illustrations are new. The [research estimates](CampaignAndMonetizationResearch.md) for total playing time remain unverified. Automated fights are short.
 
 ### Permanent forge and Night Watch
+
+From **Home**, tap the forge illustration or its label to view permanent gear. The count shows recipes you can afford one at a time. The workshop highlights an available recipe when you open it. Check the cost below the effect, then choose **Craft** or **Upgrade**. The free upgrade choice between Book I battles stays in your campaign checkpoint.
+
+The [shared resource display](../docs/product-validation/evidence/forge-watch/README.md) shows gold, ore and spendable diamonds on Home and its destination pages. Gold and ore include confirmed purchased supplies. A purchase that needs verification adds nothing until delivery. Using purchased supplies requires a shop connection. A pending inventory debit blocks new crafts and temporarily excludes store diamonds.
+
+Tap **Night Watch** to see the Book I requirement, begin a new run, review a saved wave or choose a perk. **End Run** asks for confirmation. Choose **Keep Run** or **Back** to cancel.
 
 | Recipe | Unlock after mission | Each rank adds |
 | --- | ---: | --- |
@@ -53,7 +63,7 @@ The existing uGUI screens are extended at runtime. No scene or prefab edits are 
 | `EmberGame.cs`, `Voyage.cs`, `CampaignSave.cs` | Start, continue, retry, victory, defeat, stage checkpoints and restored starting ammo. |
 | `Siege.cs`, `Expedition.cs`, `Encounter.cs`, `Lookout.cs`, `Fireworks.cs` | Encounters, objectives, equipment, assists, pacing, warning effects and stage visuals. |
 | `Hud.cs`, `SkyAtlas.cs`, `SkyShop.cs` | Title entry, mission selection, workshop, run choices, purchases, revives and input. |
-| `KeeperGoods.cs`, `KeeperStore.cs` | Six offers, versioned balances, player sign-in, Google Play through Unity IAP v5 and a separate Editor simulation. |
+| `KeeperGoods.cs`, `KeeperStore.cs` | Six offers, versioned balances, player sign-in, Google Play through Unity IAP v5 and a simulation for the Editor and the dedicated Android test app. |
 | [Archipelago](../Assets/Emberkeep/Resources/Emberkeep/Archipelago.png), [SkyEndings](../Assets/Emberkeep/Resources/Emberkeep/SkyEndings.png) | Two original ImageGen texture sheets. Unity generated metadata for the scripts and art. |
 | [Tools/PlayStore](../Tools/PlayStore/) | `verifier.py`, `requirements.txt` and `test_verifier.py` implement and test the inventory endpoint. |
 | `Packages/manifest.json`, `Packages/packages-lock.json` | Added Purchasing 5.6.2 and Authentication 3.9.1. Dependencies include Services Core 1.19.1, Deployment 1.8.1 and Deployment API 1.1.3. |
@@ -61,7 +71,9 @@ The existing uGUI screens are extended at runtime. No scene or prefab edits are 
 
 ### Purchase catalogue
 
-**Editor purchases simulate delivery and persist in the local Editor profile. They never charge a card.** The APK has billing support but no configured verifier. The buy button stays disabled until configured. Android shows the store's localized price. The USD examples below only apply in the Editor.
+**The Editor and the [Android test build](../README.md#rebuild-and-test) simulate purchases.** Open **Home → Shop** and check for **TEST SHOP · NO CHARGES**. The **+** on the resource bar opens [Smith’s supplies](../docs/product-validation/evidence/shop/README.md) for review. The USD amounts below are examples. Test items persist locally in each app. The Android test build uses `EMBERKEEP_TEST_SHOP` and the separate `.testshop` package so it can coexist with Play. It shares progress with previous Test Shop builds. Removing the test app can erase its progress.
+
+The Google Play bundle does not set the test flag. Its purchase actions require a configured verifier, an authenticated session and available products with localized prices.
 
 | Product ID | Type | Test price | Grant |
 | --- | --- | ---: | --- |

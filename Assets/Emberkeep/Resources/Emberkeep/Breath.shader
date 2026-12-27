@@ -76,6 +76,8 @@ Shader "Emberkeep/Breath"
                 return half4(fire+half3(.55,.25,.06)*haze,mask*saturate(smoothstep(-.09,.17,heat)+haze));
             }
 
+            #include "Powder.hlsl"
+
             // Each quad occupies its own UV interval. Keep all the effects
             // together without changing the Canvas vertex layout on phones.
             half4 Pixel(V i): SV_Target
@@ -83,6 +85,13 @@ Shader "Emberkeep/Breath"
                 float mode=floor(i.uv.x*.5+.25);
                 float2 uv=i.uv-float2(2*mode,0);
                 half4 c;
+                if(mode>8.5) return PowderDetail(uv,(int)mode,i.tint);
+                if(mode>6.5)
+                {
+                    float style=floor(uv.y*.5+.25);
+                    uv.y-=2*style;
+                    return Powder(uv,(int)style,mode>7.5,i.tint);
+                }
                 if(mode<1.5) c=Plume(uv,mode>.5);
                 else if(mode<2.5) c=SAMPLE_TEXTURE2D(_Rock,sampler_Rock,uv);
                 else if(mode<3.5) c=SAMPLE_TEXTURE2D(_Ice,sampler_Ice,uv);

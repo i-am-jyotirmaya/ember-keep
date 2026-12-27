@@ -41,10 +41,10 @@ namespace Emberkeep.Editor
             string[] symbols=PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Android).Split(';');
             if(Array.IndexOf(symbols,"EMBERKEEP_STUDY")>=0)
                 throw new BuildFailedException("Use AndroidStudy instead of setting EMBERKEEP_STUDY globally.");
-            string output = release ? "Builds/Android/Emberkeep.aab" : "Builds/Android/Emberkeep-Preview.apk";
+            string output = release ? "Builds/Android/Emberkeep.aab" : "Builds/Android/Emberkeep-TestShop.apk";
             string[] args = Environment.GetCommandLineArgs();
-            // The Play track uses the registered app ID and normal privacy flow.
-            // Reuse only the opening from the private study.
+            // Test and the closed bundle share the Cinder opening. Neither
+            // includes the private Study recorder or its alternative menus.
             bool closed=Array.IndexOf(args,"-closedCinder")>=0;
             if(closed && (!release || study || Resources.Load<TextAsset>("Emberkeep/PlayVerifier") ||
                 JsonUtility.FromJson<AdMode>(File.ReadAllText("Assets/Emberkeep/Resources/Emberkeep/Ads.json")).mode!="LocalTest"))
@@ -61,10 +61,10 @@ namespace Emberkeep.Editor
             bool bundle=EditorUserBuildSettings.buildAppBundle;
             bool export=EditorUserBuildSettings.exportAsGoogleAndroidProject;
             bool custom=PlayerSettings.Android.useCustomKeystore;
-            string originalId=PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
-            string originalName=PlayerSettings.productName;
+            string identifier=PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
+            string product=PlayerSettings.productName;
             const string resolver="ProjectSettings/AndroidResolverDependencies.xml";
-            string dependencies=study && File.Exists(resolver)?File.ReadAllText(resolver):null;
+            string previousDependencies=!release && File.Exists(resolver)?File.ReadAllText(resolver):null;
             if (release && (!custom || string.IsNullOrWhiteSpace(PlayerSettings.Android.keystoreName) ||
                 string.IsNullOrWhiteSpace(PlayerSettings.Android.keyaliasName)))
                 throw new InvalidOperationException("Configure an upload key and alias in Android Publishing Settings first.");
@@ -90,17 +90,20 @@ namespace Emberkeep.Editor
 #endif
                 EditorUserBuildSettings.buildAppBundle=release;
                 EditorUserBuildSettings.exportAsGoogleAndroidProject=false;
-                if (!release) PlayerSettings.Android.useCustomKeystore=false;
-                if(study)
+                if (!release)
                 {
-                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,originalId+suffix);
-                    PlayerSettings.productName=originalName+" Study";
+                    // Keep simulated inventory and saves out of the Play install.
+                    PlayerSettings.Android.useCustomKeystore=false;
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,identifier+(study?suffix:".testshop"));
+                    PlayerSettings.productName=product+(study?" Study":" Test");
                 }
                 var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                     scenes=Scenes, locationPathName=output, target=BuildTarget.Android,
-                    extraScriptingDefines=closed?new[]{"EMBERKEEP_CLOSED_CINDER"}:
+                    extraScriptingDefines=closed?new[]{"EMBERKEEP_CINDER_FIRST"}:
                         control?new[]{"EMBERKEEP_STUDY","EMBERKEEP_STORY_FIRST"}:
-                        study?new[]{"EMBERKEEP_STUDY"}:release?Array.Empty<string>():new[]{"EMBERKEEP_REMINDER_TEST"}
+                        study?new[]{"EMBERKEEP_STUDY","EMBERKEEP_CINDER_FIRST"}:
+                        release?Array.Empty<string>():
+                        new[]{"EMBERKEEP_CINDER_FIRST","EMBERKEEP_REMINDER_TEST","EMBERKEEP_TEST_SHOP"}
                 });
                 if (report.summary.result!=BuildResult.Succeeded)
                     throw new Exception("Android build failed. Check the Unity log.");
@@ -111,17 +114,23 @@ namespace Emberkeep.Editor
                 Symbols.format=format;
                 Symbols.level=level;
 #endif
+                if(!release)
+                {
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,identifier);
+                    PlayerSettings.productName=product;
+                }
                 PlayerSettings.Android.useCustomKeystore=custom;
                 EditorUserBuildSettings.exportAsGoogleAndroidProject=export;
                 EditorUserBuildSettings.buildAppBundle=bundle;
-                if(study)
+                if(!release)
                 {
-                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,originalId);
-                    PlayerSettings.productName=originalName;
+                    // BuildPlayer saved the temporary app identity to disk.
                     AssetDatabase.SaveAssets();
-                    if(dependencies!=null && File.Exists(resolver) &&
-                        File.ReadAllText(resolver)==dependencies.Replace($"\"{originalId}\"", $"\"{originalId}{suffix}\""))
-                        File.WriteAllText(resolver,dependencies);
+                    // Only undo the resolver's test package substitution.
+                    if(previousDependencies!=null && File.Exists(resolver) &&
+                        File.ReadAllText(resolver)==previousDependencies.Replace(
+                            $"\"{identifier}\"", study?$"\"{identifier}{suffix}\"":$"\"{identifier}.testshop\""))
+                        File.WriteAllText(resolver,previousDependencies);
                 }
             }
         }
@@ -171,6 +180,11 @@ namespace Emberkeep.Editor
         void OnPreprocessTexture()
         {
             if (!assetPath.StartsWith("Assets/Emberkeep/Resources/Emberkeep/")) return;
+            // Packed normal, decal and lighting channels are data, not
+            // transparent illustrations. KeepLighting sets their import flags.
+            if(assetPath is "Assets/Emberkeep/Resources/Emberkeep/KeepShadows.png"
+                or "Assets/Emberkeep/Resources/Emberkeep/KeepProbes.png"
+                or "Assets/Emberkeep/Resources/Emberkeep/KeepRelief.png") return;
             var t=(TextureImporter)assetImporter;
             // The native startup logo needs a Sprite, the menu uses its Texture2D.
             bool crest=assetPath=="Assets/Emberkeep/Resources/Emberkeep/Crest.png";

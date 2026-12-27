@@ -7,12 +7,12 @@ using static UnityEngine.Mathf;
 
 namespace Emberkeep
 {
-    internal enum Page { Title, Guide, Battle, Pause, Upgrade, Result, Controls, Collection, Story, Checkpoint, Atlas }
+    internal enum Page { Title, Guide, Battle, Pause, Upgrade, Result, Controls, Collection, Story, Checkpoint, Atlas, Home, Report, Settings }
     public enum Choice
     {
         None, Play, Guide, Close, Sound, Pause, Resume, Home, First, Second, Reflect, Revive,
         Controls, KeysAD, KeysJL, PadsLeft, PadsRight, StandardSticks, SwapSticks, ResetControls, Collection, Campaign, Story,
-        Practice, FinishPractice, Atlas, WatchAd, Privacy
+        Practice, FinishPractice, Atlas, WatchAd, Privacy, AcknowledgePractice, Enter, Settings
     }
     public enum ScreenPanel { Title, Guide, Battle, Pause, Forge, Arsenal, Victory, Defeat, Controls, Collection, Story }
 
@@ -70,13 +70,20 @@ namespace Emberkeep
         RectTransform basket;
         TMP_Text eggCount,fullNotice;
         RawImage reloadBar;
+        RectTransform goals;
+        Material pendingStar;
+        readonly RawImage[] stars=new RawImage[3];
+        readonly TMP_Text[] goalLabels=new TMP_Text[3];
+        TMP_Text battleBonus;
+        int shownAccuracy=-2;
+        static readonly string heartGoal=$"{SkyProgress.StarHearts}+ hearts, no revive";
         int lastEggs=-1;
         float expandSide=1;
         internal const int LowAmmoColor=0xff8a78;
-        TMP_Text pickupKey, affinity, enemyEffect, wallet, reserve;
+        TMP_Text pickupKey, affinity, enemyEffect, wallet;
         RawImage nextEgg;
         readonly RawImage[] progress=new RawImage[Diamonds.HitsPerGem];
-        Button revive,again,retryButton,watchAd;
+        Button revive,again,retryButton,watchAd,defeatExit;
         TMP_Text defeatTip;
         RawImage reviveCost;
         Vector2 retryOrigin;
@@ -149,6 +156,7 @@ namespace Emberkeep
             watchAd.onClick.AddListener(()=>act(Choice.WatchAd));
             // Reserve gold for the action that cannot spend currency.
             var secondary=retry.transform.parent.Find("MAIN MENU Button");
+            defeatExit=secondary.GetComponent<Button>();
             foreach(var button in new[]{revive,watchAd})
             {
                 button.GetComponent<RawImage>().texture=secondary.GetComponent<RawImage>().texture;
@@ -211,22 +219,14 @@ namespace Emberkeep
                 b.name=label+" Button";
                 b.onClick=new Button.ButtonClickedEvent();
                 b.onClick.AddListener(()=>act(choice));
-                ControlMenu.Place(b,x,y,w,80,30);
+                ControlMenu.Place(b,x,y,w,80,26);
                 b.GetComponentInChildren<TMP_Text>(true).text=label;
             }
-#if (UNITY_EDITOR || UNITY_ANDROID) && !EMBERKEEP_CHECK && !EMBERKEEP_STUDY
-            Link(startGroup,-133,-295,250,"WORLD MAP",Choice.Atlas);
-            Link(startGroup,133,-295,250,"PRIVACY",Choice.Privacy);
-#elif EMBERKEEP_STUDY && UNITY_ANDROID && !UNITY_EDITOR
-            Link(startGroup,-133,-295,250,"WORLD MAP",Choice.Atlas);
-            Link(startGroup,133,-295,250,"STUDY",Choice.Privacy);
-#else
-            Link(startGroup,0,-295,516,"WORLD MAP",Choice.Atlas);
-#endif
-            Link(startGroup,-133,-202,250,"STORY",Choice.Story);
-            Link(startGroup,133,-202,250,"COLLECTION",Choice.Collection);
-            Link(pause,-152,-151,288,"COLLECTION",Choice.Collection);
-            ControlMenu.Place(pause.Find("MAIN MENU Button").GetComponent<Button>(),152,-151,288,80,30);
+            startGroup.Find("HOW TO PLAY Button").gameObject.SetActive(false);
+            panels[(int)ScreenPanel.Title].transform.Find("Sound Button").gameObject.SetActive(false);
+            Link(pause,-200,-151,200,"COLLECTION",Choice.Collection);
+            Link(pause,4,-151,190,"SETTINGS",Choice.Settings);
+            ControlMenu.Place(pause.Find("MAIN MENU Button").GetComponent<Button>(),205,-151,182,80,30);
 
             SetUpUpgrades();
             nameHome=dragon.rectTransform.anchoredPosition;
@@ -289,10 +289,36 @@ namespace Emberkeep
             reloadBar.rectTransform.pivot=new Vector2(0,.5f);
             reloadBar.color=Inlay.C(Inlay.Aqua);
             fullNotice=Instantiate(ammunition,basket,false);
-            fullNotice.name="Full basket";
+            fullNotice.name="Ammo notice";
             fullNotice.text="EGGS FULL";
             GildedPanel.Type(fullNotice,64,0,134,38,26);
             fullNotice.gameObject.SetActive(false);
+            var battle=panels[(int)ScreenPanel.Battle].transform;
+            cancelAim=Instantiate(navy,battle,false);
+            cancelAim.name="Cancel aim";
+            cancelAim.onClick=new Button.ButtonClickedEvent();
+            cancelAim.navigation=new Navigation {mode=Navigation.Mode.None};
+            GildedPanel.Caption(cancelAim,"CANCEL");
+            GildedPanel.Fit(cancelAim,0,0,221,87,32);
+            cancelAim.gameObject.SetActive(false);
+            pendingStar=new Material(Resources.Load<Shader>("Emberkeep/PendingGoal"));
+            destroyCancellationToken.Register(()=>Destroy(pendingStar));
+            var goalPlate=Instantiate(plate,battle,false);
+            goalPlate.raycastTarget=false;
+            goalPlate.name="Star objectives";
+            goals=goalPlate.rectTransform;
+            goals.anchorMin=goals.anchorMax=goals.pivot=Vector2.up;
+            for(int i=0;i<3;i++)
+            {
+                var star=stars[i]=Icon(goals,"Objective star",null,0,27);
+                KeeperIcons.Set(star,KeeperIcon.Star);
+                var label=goalLabels[i]=Instantiate(ammunition,goals,false);
+                GildedPanel.Type(label,18,0,195,32,21);
+                label.alignment=TextAlignmentOptions.Left;
+            }
+            battleBonus=Instantiate(ammunition,goals,false);
+            GildedPanel.Type(battleBonus,0,0,227,32,20);
+            battleBonus.color=Inlay.C(Inlay.Aqua);
             var gem=Resources.Load<Texture>("Emberkeep/Diamond");
             TMP_Text Counter(Transform parent)
             {
@@ -313,8 +339,6 @@ namespace Emberkeep
                 pip.rectTransform.sizeDelta=new Vector2(23,3.5f);
                 pip.rectTransform.anchoredPosition=new Vector2((i-1.5f)*27,-16);
             }
-            reserve=Counter(recordGroup);
-            ((RectTransform)reserve.transform.parent).anchoredPosition=new Vector2(51,59);
             SetUpRevive(act);
             pickupKey=Instantiate(guardKey,shieldGroup.parent,false);
             pickupKey.name="Pick up";
@@ -337,7 +361,8 @@ namespace Emberkeep
             {
                 var action=link.action;
                 if(action==Choice.Play && link.button.transform.IsChildOf(panels[(int)ScreenPanel.Title].transform))
-                    action=Choice.Campaign;
+                    action=Choice.Enter;
+                if(action==Choice.Home) GildedPanel.Caption(link.button,"HOME");
                 if(action!=Choice.Reflect)
                     link.button.onClick.AddListener(()=>act(action));
             }
@@ -379,20 +404,38 @@ namespace Emberkeep
             return Vector2.Distance(point,pad.center)<pad.diameter*.57f;
         }
 
+        Button cancelAim;
+
+        // Like the movement pads, this is hit-tested on press, so a second
+        // thumb can cancel without waiting for either finger to lift.
+        internal void ShowCancel(bool show,float w)
+        {
+            if(cancelAim.gameObject.activeSelf!=show) cancelAim.gameObject.SetActive(show);
+            if(!show) return;
+            var pad=Pads(w);
+            ((RectTransform)cancelAim.transform).anchoredPosition=new Vector2((pad.left.x+pad.right.x-w)*.5f,450-pad.left.y+123);
+        }
+
+        internal bool CancelAt(Vector2 screen) => cancelAim.isActiveAndEnabled &&
+            RectTransformUtility.RectangleContainsScreenPoint((RectTransform)cancelAim.transform,screen,lens);
+
         internal void TouchButtons(float w,float axis,Siege game)
         {
-            var (center,size)=PickupPad(w);
-            var bird=game.Nearby;
-            bool full=bird is { Live:true } && game.EggsFull;
-            bool near=bird!=null && !full;
-            Set(pickupKey,full?"FULL":"PICK UP");
-            pickupKey.color=Inlay.C(full?Inlay.Gold:Inlay.White);
-            effects.Mark(effects.disc,center.x,center.y,size,Inlay.Ink,near?.98f:.8f);
-            effects.Mark(effects.ring,center.x,center.y,size,near?Inlay.Aqua:Inlay.Gold);
-            effects.Net(center.x,center.y,size*.82f,near?Inlay.Aqua:Inlay.White);
-            pickupKey.rectTransform.anchoredPosition=new Vector2(center.x,-center.y-size*.61f);
-            pickupKey.rectTransform.localScale=Vector3.one*(size/103);
+            if(!game.Escorting)
+            {
+                var (center,size)=PickupPad(w);
+                var bird=game.Nearby;
+                bool full=bird is { Live:true } && game.EggsFull;
+                bool near=bird!=null && !full;
+                Set(pickupKey,full?"FULL":"PICK UP");
+                pickupKey.color=Inlay.C(full?Inlay.Gold:Inlay.White);
+                effects.Mark(effects.disc,center.x,center.y,size,Inlay.Ink,near?.98f:.8f);
+                effects.Mark(effects.ring,center.x,center.y,size,near?Inlay.Aqua:Inlay.Gold);
+                effects.Net(center.x,center.y,size*.82f,near?Inlay.Aqua:Inlay.White);
+                pickupKey.rectTransform.anchoredPosition=new Vector2(center.x,-center.y-size*.61f);
+                pickupKey.rectTransform.localScale=Vector3.one*(size/103);
 
+            }
             var pad=Pads(w);
             void Button(Vector2 center,int side)
             {
@@ -436,17 +479,17 @@ namespace Emberkeep
             float u=Min(1,w/830);
             foreach(var dialog in dialogs) dialog.localScale=Vector3.one*u;
             float x=w*(tall?.5f:.277f);
-            logoGroup.anchoredPosition=new Vector2(x,tall?-126-Max(0,edgeY-19):-265);
+            logoGroup.anchoredPosition=new Vector2(x,tall?-126-Max(0,edgeY-19):-290);
             logoGroup.localScale=Vector3.one*(tall?Min(w*.65f,330):Min(w*.39f,631))/624;
             float s=tall?Min(.83f,w/606):Min(1,w/1360);
-            startGroup.anchoredPosition=new Vector2(x,tall?-555:-553);
+            startGroup.anchoredPosition=new Vector2(x,tall?-555:-580);
             startGroup.localScale=recordGroup.localScale=Vector3.one*s;
             recordGroup.anchoredPosition=new Vector2(-147*s-edgeX,58);
             float width=w-2*edgeX;
             float side=compact?Min(.7f,width/607):Min(1,width/1165);
             float bar=compact?Min(.7f,width/495):side;
             float y=(compact?42:62)+edgeY;
-            lifeGroup.localScale=scoreGroup.localScale=Vector3.one*side;
+            lifeGroup.localScale=scoreGroup.localScale=goals.localScale=Vector3.one*side;
             lifeGroup.anchoredPosition=new Vector2(148*side+edgeX,-y);
             scoreGroup.anchoredPosition=new Vector2(-edgeX,-y);
             bossGroup.localScale=Vector3.one*bar;
@@ -479,6 +522,60 @@ namespace Emberkeep
             if(label.text!=value) label.text=value;
         }
 
+        void ShowGoals(Siege g,bool condition)
+        {
+            bool show=!g.Practice && !g.Mission.watch;
+            goals.gameObject.SetActive(show);
+            if(!show) return;
+            var counter=(RectTransform)ammunition.transform.parent;
+            float scale=goals.localScale.x;
+            goals.anchoredPosition=counter.anchoredPosition-new Vector2(124,condition?73:30)*scale;
+            bool final=g.StarStage;
+            var bonus=g.Mission.BonusRule;
+            bool extra=!final || bonus!=null;
+            float height=extra?158:126;
+            goals.sizeDelta=new Vector2(248,height);
+            battleBonus.gameObject.SetActive(extra);
+            if(extra)
+            {
+                battleBonus.rectTransform.anchoredPosition=new Vector2(0,final?-48:48);
+                Set(battleBonus,bonus??(SkyRoute.Stages(g.Mission.number-1)==2?"STARS ON STAGE 2":"STARS ON STAGE 3"));
+            }
+            var saved=g.SavedGoals;
+            var live=g.CurrentGoals;
+            if(g.Escorting)
+            {
+                shownAccuracy=-2;
+                Set(goalLabels[0],"Save 2 hens");
+                Set(goalLabels[1],"Save all 3");
+                Set(goalLabels[2],$"Interrupts {Min(g.Interrupts,2)} / 2");
+            }
+            else
+            {
+                Set(goalLabels[0],g.Bells?$"Play {g.Mission.BellGoal} notes":"Win the battle");
+                int accuracy=final?g.RoundAccuracy:-1;
+                if(accuracy!=shownAccuracy)
+                {
+                    shownAccuracy=accuracy;
+                    goalLabels[1].text=final?$"Accuracy {accuracy}% / {SkyProgress.StarAccuracy}%":$"{SkyProgress.StarAccuracy}%+ accuracy";
+                }
+                Set(goalLabels[2],final && g.Revived?"Revive used":heartGoal);
+            }
+            for(int i=0;i<3;i++)
+            {
+                float y=32-i*32+(extra?(final?16:-16):0);
+                var flag=(StarGoal)(1<<i);
+                bool banked=(saved&flag)!=0;
+                stars[i].rectTransform.anchoredPosition=new Vector2(-99,y);
+                stars[i].material=banked?null:pendingStar;
+                stars[i].color=banked?Color.white:Inlay.C(0xc4d4eb);
+                var label=goalLabels[i];
+                label.rectTransform.anchoredPosition=new Vector2(18,y);
+                label.color=Inlay.C(banked?Inlay.Gold:!final || i==0?Inlay.White:
+                    (live&flag)!=0?0x83ffd9:i==2 && g.Revived?LowAmmoColor:Inlay.White);
+            }
+        }
+
         void ShowBasket(Siege g,float w,bool touch,float lift)
         {
             if(lastEggs!=g.Eggs)
@@ -505,24 +602,26 @@ namespace Emberkeep
             // and reveal the message only after it has enough room.
             float cart=g.ScreenPlayer*w-23*s;
             float time=g.FullBasketTime;
+            bool empty=g.Eggs==0 && g.Phase==Phase.Fight;
             bool blocked=g.BlockedShot!=null;
-            bool show=time>0 || blocked;
+            bool show=time>0 || empty || blocked;
             if(show && !fullNotice.gameObject.activeSelf) expandSide=cart<(low+high)*.5f?1:-1;
-            float open=blocked?1:SmoothStep(0,1,Min(Siege.FullBasketSeconds-time,time)/.16f);
+            float open=empty || blocked?1:SmoothStep(0,1,Min(Siege.FullBasketSeconds-time,time)/.16f);
             float shift=expandSide*74*open;
             basket.sizeDelta=new Vector2(132+148*open,46);
             eggCount.rectTransform.anchoredPosition=new Vector2(17-shift,0);
             nextEgg.rectTransform.anchoredPosition=new Vector2(-38-shift,0);
-            reloadBar.enabled=g.Reload>0 && g.Eggs>0 && g.Phase==Phase.Fight;
+            reloadBar.enabled=g.Reload>0 && !empty && g.Phase==Phase.Fight;
             if(reloadBar.enabled)
             {
                 reloadBar.rectTransform.anchoredPosition=new Vector2(-49-shift,-17);
                 reloadBar.rectTransform.sizeDelta=new Vector2(98*(1-g.Reload),4);
             }
             fullNotice.gameObject.SetActive(show);
-            Set(fullNotice,g.BlockedShot??"EGGS FULL");
+            Set(fullNotice,empty?"NO AMMO":g.BlockedShot??"EGGS FULL");
             fullNotice.rectTransform.anchoredPosition=new Vector2(64*expandSide,0);
-            fullNotice.color=Inlay.C(Inlay.Gold,InverseLerp(.86f,1,open));
+            fullNotice.color=empty?Color.Lerp(Inlay.C(0xff554b),Inlay.C(0xffdbc2),.5f+.5f*Cos(g.Time*8)):
+                Inlay.C(Inlay.Gold,InverseLerp(.86f,1,open));
             float scale=Min(s,Max(.5f,(high-low)/basket.sizeDelta.x));
             float half=basket.sizeDelta.x*scale*.5f;
             float x=Clamp(cart+shift*scale,low+half,high-half);
@@ -557,14 +656,15 @@ namespace Emberkeep
         Rect safe;
         ScreenPanel? visible;
         internal void Render(Page page,Siege g,float w,int high,bool audio,bool touch,bool record,int gems,
-            Occasion festival=Occasion.Off)
+            Occasion festival=Occasion.Off,float reveal=0)
         {
             ScreenPanel panel=page switch {
                 Page.Upgrade=>g.Round==0?ScreenPanel.Forge:ScreenPanel.Arsenal,
                 Page.Result=>g.Phase==Phase.Victory?ScreenPanel.Victory:ScreenPanel.Defeat,
+                Page.Home=>ScreenPanel.Title,
                 Page.Controls=>ScreenPanel.Controls,
                 Page.Collection=>ScreenPanel.Collection,
-                Page.Story or Page.Checkpoint or Page.Atlas=>ScreenPanel.Story,
+                Page.Story or Page.Checkpoint or Page.Atlas or Page.Report or Page.Settings=>ScreenPanel.Story,
                 _=>(ScreenPanel)page
             };
             bool changed=visible!=panel;
@@ -598,14 +698,19 @@ namespace Emberkeep
                     t.anchoredPosition+=edit.Value.delta;
                     t.localScale=Vector3.Scale(t.localScale,edit.Value.scale);
                 }
-                startGroup.anchoredPosition+=Vector2.up*(w<1020?56:31)*startGroup.localScale.x;
-                logoHome=logoGroup.anchoredPosition+Vector2.up*(w<1020?0:23);
+                logoHome=logoGroup.anchoredPosition;
             }
-            if(page==Page.Title) logoGroup.anchoredPosition=logoHome+Vector2.up*(4*Sin(Time.unscaledTime*1.52f));
+            if(panel==ScreenPanel.Title)
+            {
+                startGroup.gameObject.SetActive(page==Page.Title);
+                recordGroup.gameObject.SetActive(page==Page.Title);
+                logoGroup.gameObject.SetActive(reveal<1);
+                logoGroup.anchoredPosition=logoHome+Vector2.up*(550*reveal+4*Sin(Time.unscaledTime*1.52f));
+            }
             foreach(var icon in speakers) icon.texture=audio?sound:muted;
             if(lastGems!=gems)
             {
-                wallet.text=reserve.text=gems.ToString();
+                wallet.text=gems.ToString();
                 lastGems=gems;
             }
             if(high!=lastBest) { best.text=high.ToString("D6"); lastBest=high; }
@@ -639,22 +744,24 @@ namespace Emberkeep
                     fields.record.text=record?"NEW HIGH SCORE":"RUN SCORE";
                     defeatTip.text=g.DefeatTip??"";
                     GildedPanel.Caption(retryButton,g.Mission.watch?"END RUN":"FREE RETRY");
+                    GildedPanel.Caption(defeatExit,g.Escorting?"CHAPTERS":"HOME");
                     string hint=!g.CanRevive?"4 egg hits earn 1 diamond":
                         touch?"Revive with 3 hearts":$"Revive with 3 hearts  ({Menu.ReviveKey})";
-                    fields.best.text=g.NestLost?"Six hens lost. Draw the attacks away from the flock.":balance+Inlay.Divider+hint;
+                    fields.best.text=g.Escorting?"Two hens lost. Hit the dragon while it charges.":g.NestLost?"Six hens lost. Draw the attacks away from the flock.":balance+Inlay.Divider+hint;
+                    if(g.Escorting) fields.stats.text=$"FLOCK ESCORT{Inlay.Divider}{g.Rescued} SAFE{Inlay.Divider}{g.Interrupts} INTERRUPTED";
                     if(g.Mission.watch) fields.stats.text=$"WAVE {g.Mission.number}{Inlay.Divider}{g.Accuracy}% ACCURACY";
                 }
             }
             if(page!=Page.Battle) return;
             if(bossGroup.gameObject.activeSelf==g.Practice) bossGroup.gameObject.SetActive(!g.Practice);
-            int towardGem=g.ShotsHit%Diamonds.HitsPerGem;
+            int towardGem=g.Escorting?0:g.ShotsHit%Diamonds.HitsPerGem;
             for(int i=0;i<progress.Length;i++)
                 progress[i].color=Inlay.C(i<towardGem?Inlay.Aqua:0x486082);
             bool pair=g.Dragons.Length==2;
             var one=g.Dragons[0];
             if(lastRound!=g.Round)
             {
-                round.text=g.Mission.watch?$"W{g.Mission.number}":$"{g.Round+1} / {(g.Expedition?SkyRoute.Count:Encounter.All.Length)}";
+                round.text=g.Escorting?"ESCORT":g.Mission.watch?$"W{g.Mission.number}":$"{g.Round+1} / {(g.Expedition?SkyRoute.Count:Encounter.All.Length)}";
                 round.rectTransform.anchoredPosition=pair?new Vector2(0,14):roundHome;
                 dragon.rectTransform.anchoredPosition=pair?new Vector2(-122,14):nameHome;
                 percent.rectTransform.anchoredPosition=pair?new Vector2(122,14):percentHome;
@@ -695,7 +802,15 @@ namespace Emberkeep
                 lastEnemy=g.Enemy;
             }
             if(lastScore!=g.Score) { score.text=g.Score.ToString("D6"); lastScore=g.Score; }
-            pickupKey.gameObject.SetActive(touch);
+            if(g.Escorting || g.Bells)
+            {
+                int count=g.Escorting?g.Rescued:g.Rung;
+                int total=g.Escorting?3:g.Mission.BellGoal;
+                Set(dragon,g.Escorting?"HENS SAFE":"NOTES PLAYED");
+                Set(percent,$"{count} / {total}");
+                healthBar.rectTransform.localScale=new Vector3((float)count/total,1,1);
+            }
+            pickupKey.gameObject.SetActive(touch && !g.Escorting);
             Set(guardKey,touch?"REFLECT":Menu.GuardKey);
             cooldown.gameObject.SetActive(g.Cooldown>0);
             if(shieldArt.activeSelf!=(g.Cooldown<=0)) shieldArt.SetActive(g.Cooldown<=0);
@@ -708,7 +823,8 @@ namespace Emberkeep
                 notice.fontSizeMin=16;
                 notice.fontSizeMax=pair?26:36;
                 notice.textWrappingMode=TextWrappingModes.NoWrap;
-                Set(notice,g.StoryBoss?g.Mission.Opponent.ToUpperInvariant():
+                Set(notice,g.Escorting?"ESCORT   •   SAVE TWO HENS":g.Bells?"RING THE GOLD BELLS":
+                    g.Linked?"REFLECT TO EXPOSE THE OTHER DRAGON":g.StoryBoss?g.Mission.Opponent.ToUpperInvariant():
                     g.Expedition?(g.Mission.watch?"WAVE ":"MISSION ")+g.Mission.number+"   "+g.Mission.Opponent.ToUpperInvariant():
                     $"ROUND {g.Round+1}   {Siege.Names[g.Round].ToUpperInvariant()}");
             }
@@ -717,18 +833,19 @@ namespace Emberkeep
             ShowBasket(g,w,touch,lift);
             string supply=g.HensLeft>0?$"HENS {g.HensLeft}":$"NEXT HEN {CeilToInt(g.NextHen)}s";
             if(g.NoticeTime>0) supply=g.Notice;
-            else if(g.Expedition && g.RuleLabel!="") supply=g.RuleLabel;
+            else if((g.Expedition || g.Linked || g.Bells) && g.RuleLabel!="") supply=g.RuleLabel;
             else if(!touch && g.Nearby is Chicken bird && (!bird.Live || !g.EggsFull))
                 supply=Menu.PickupKey+"   "+(!bird.Live?"+1/2 HEART":bird.element==Element.Plain?"PICK UP EGGS":Elements.Name(bird.element)+" EGGS");
             var type=g.PlayerStatus.Latest;
             affinity.transform.parent.gameObject.SetActive(type!=Element.Plain);
+            ShowGoals(g,type!=Element.Plain);
             ShowEffect(enemyEffect,one,pair?-1:0,w<765);
             if(pair) ShowEffect(partnerEffect,g.Dragons[1],1,w<765);
             else partnerEffect.transform.parent.gameObject.SetActive(false);
             affinity.color=Inlay.C(Elements.Color(type));
             Set(affinity,Elements.Effect(type));
             Set(ammunition,supply);
-            bool help=!g.Practice && g.Round==0 && g.Phase==Phase.Fight && g.Elapsed<3 && g.Shots.Count==0 && g.ShotsFired==0 &&
+            bool help=!g.Escorting && !g.Practice && !g.Aimed && g.Eggs>0 && g.Round==0 && g.Phase==Phase.Fight && g.Elapsed<3 && g.Shots.Count==0 && g.ShotsFired==0 &&
                 g.ShotsHit==0 && g.Returns==0 && g.NoticeTime<=0 && g.FullBasketTime<=0;
             hintPlate.gameObject.SetActive(help);
             if(help)

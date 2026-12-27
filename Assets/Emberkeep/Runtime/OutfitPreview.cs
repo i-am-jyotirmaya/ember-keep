@@ -24,21 +24,21 @@ namespace Emberkeep
         readonly Camera lens;
         readonly Material backdrop;
         readonly Transform quad;
-        readonly Action<int> close;
+        Action<int> close;
         readonly Action<Cue> sound;
         readonly Diamonds wallet;
         ProgressBook book;
         int id;
         bool confirming,shield;
-        float angle,age,lift,turnRemaining;
+        float angle,age,lift,turnRemaining,raised;
+        BreathFX ward;
         RenderTexture frame;
         internal bool Visible => ui.root.activeSelf;
 
-        public OutfitPreview(Hud hud,Bastion source,Diamonds wallet,Action<int> close,Action<Cue> sound)
+        public OutfitPreview(Hud hud,Bastion source,Diamonds wallet,Action<Cue> sound)
         {
             this.wallet=wallet;
             player=source;
-            this.close=close;
             this.sound=sound;
             ui=new GildedPanel(hud,"Outfit preview");
             title=ui.Text("Outfit name",Gold,true);
@@ -95,11 +95,12 @@ namespace Emberkeep
             stage.GetComponent<Renderer>().sharedMaterial=backdrop;
         }
 
-        public void Show(ProgressBook record,int skin)
+        public void Show(ProgressBook record,int skin,Action<int> onClose)
         {
+            close=onClose;
             book=record;
             id=skin;
-            angle=age=lift=turnRemaining=0;
+            angle=age=lift=turnRemaining=raised=0;
             confirming=shield=false;
             ui.root.SetActive(true);
             Refresh();
@@ -132,6 +133,7 @@ namespace Emberkeep
         void Cycle(int step)
         {
             id=(id+step+ProgressBook.Skins.Length)%ProgressBook.Skins.Length;
+            raised=age;
             confirming=false;
             sound(Cue.Click);
             Refresh();
@@ -140,6 +142,7 @@ namespace Emberkeep
         void Shield()
         {
             shield=!shield;
+            if(shield) raised=age;
             sound(shield?Cue.Guard:Cue.Click);
             Refresh();
         }
@@ -250,7 +253,22 @@ namespace Emberkeep
             // Display the crest beside Pip. The battle block covers his face.
             lift=MoveTowards(lift,shield?1:0,dt*5);
             model.Defend(lift>0 ? .37f : 0,lift>0 ? lift*.077f : 1f,null,Element.Plain);
-            if(lift>0) model.shield.localPosition+=new Vector3(-1.11f,-.696f,0)*SmoothStep(0,1,lift);
+            if(ward) ward.Begin();
+            if(lift>0)
+            {
+                model.shield.localPosition+=new Vector3(-1.11f,-.696f,0)*SmoothStep(0,1,lift);
+                if(!ward)
+                {
+                    ward=Inlay.Layer<BreathFX>("Shield light",view.transform);
+                    ward.Prepare();
+                }
+                var rect=view.rectTransform.rect;
+                var pose=WardPose.Project(lens,model.shield,rect.width,rect.height);
+                // Canvas effects have no depth buffer from the turntable.
+                // Fade the light before the crest rotates behind the rider.
+                float facing=Vector3.Dot(lens.transform.forward,model.shield.forward);
+                Fireworks.Raise(ward,pose,id,age,age-raised,lift*SmoothStep(0,1,(facing-.1f)/.45f));
+            }
         }
 
         void Release()

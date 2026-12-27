@@ -25,7 +25,7 @@ namespace Emberkeep
         readonly Button done, defaults;
         readonly TMP_Text[] titles=new TMP_Text[3], hints=new TMP_Text[3];
         readonly Button[,] options=new Button[3,2];
-        readonly TMP_Text keyboardHint, moveHint, henHint, guardHint, note, titleLink, pauseLink;
+        readonly TMP_Text keyboardHint, moveHint, henHint, guardHint, note, pauseLink;
         readonly Texture selected, idle;
         int settings, row;
         bool gamepad, touch, padConnected;
@@ -49,7 +49,9 @@ namespace Emberkeep
             var pause=hud.panels[(int)ScreenPanel.Pause];
             var navy=pause.transform.Find("Dialog/HOW TO PLAY Button").GetComponent<Button>();
             keyboardHint=hud.keyboardHint.GetComponent<TMP_Text>();
-            hud.touchHint.GetComponent<TMP_Text>().text="STOP TO FIRE"+Inlay.Divider+"NET TO PICK UP";
+            hud.touchHint.GetComponent<TMP_Text>().text="DRAG TO AIM"+Inlay.Divider+"RELEASE TO FIRE";
+            hud.touchTips.transform.Find("MOVE & FIRE Hint").GetComponent<TMP_Text>().text=
+                "Drag to aim. Release to fire or tap Cancel.";
             moveHint=hud.mouseTips.transform.Find("MOVE & FIRE Hint").GetComponent<TMP_Text>();
             guardHint=hud.mouseTips.transform.Find("REFLECT OR DODGE Hint").GetComponent<TMP_Text>();
             henHint=guide.transform.Find("Dialog/3 EGGS PER HEN Hint").GetComponent<TMP_Text>();
@@ -111,9 +113,6 @@ namespace Emberkeep
                 Place(help,-x,y,w,h,font);
                 return link.GetComponentInChildren<TMP_Text>(true);
             }
-            var startHelp=hud.startGroup.Find("HOW TO PLAY Button").GetComponent<Button>();
-            titleLink=SplitRow(startHelp,250,27);
-            ((RectTransform)startHelp.transform.Find("Icon")).anchoredPosition=new Vector2(-92,2);
             pauseLink=SplitRow(navy,288,31);
             Refresh();
         }
@@ -229,17 +228,17 @@ namespace Emberkeep
             }
             string move=KeysJL?"J/L":"A/D";
             string stick=SwapSticks?"R":"L";
-            keyboardHint.text=$"{(gamepad?stick+" STICK":move)}  MOVE    STOP TO FIRE    {PickupKey}  PICK UP";
-            moveHint.text=gamepad?$"Move with {stick} stick. Stop, aim and fire with RT."
-                :$"Move with {move}. Stop, aim and click to fire.";
+            keyboardHint.text=$"{(gamepad?stick+" STICK":move)}  MOVE    RELEASE TO FIRE    {PickupKey}  PICK UP";
+            moveHint.text=gamepad?$"{stick} stick moves. Release RT to fire. B cancels."
+                :$"{move} move. Release to fire. Right-click cancels.";
             guardHint.text=$"Press {(gamepad?"LB":"Shift")} before impact. Recharge takes {Siege.ReflectSeconds}s.";
             henHint.text=(touch?"Tap the net":$"Press {PickupKey}")+" to collect. Special hens lay elemental eggs.";
-            titleLink.text=pauseLink.text=padConnected && !touch?
+            pauseLink.text=padConnected && !touch?
                 "CONTROLS   <size=65%><color=#55F8FF>SELECT</color></size>":"CONTROLS";
-            hints[KeyboardRow].text=$"{move} move    {Pickup} pick up    {(KeysJL?"U":"E")} or Shift reflect    Click to fire";
-            hints[TouchRow].text=PadsRight?"Move on the right. Net and shield on the left. Tap to fire."
-                :"Move on the left. Net and shield on the right. Tap to fire.";
-            hints[StickRow].text=(SwapSticks?"R stick move   L stick aim":"L stick move   R stick aim")+"   RT fire   Y pick up   LB reflect";
+            hints[KeyboardRow].text=$"{move} move    {Pickup} pick up    {(KeysJL?"U":"E")} or Shift reflect    Release to fire";
+            hints[TouchRow].text=PadsRight?"Move on the right. Net and shield on the left. Drag, then release."
+                :"Move on the left. Net and shield on the right. Drag, then release.";
+            hints[StickRow].text=(SwapSticks?"R stick move   L stick aim":"L stick move   R stick aim")+"   Release RT   Y pick up   LB reflect";
             note.text=touch?"Tap a layout to use it. Changes save automatically."
                 :gamepad?$"D-pad to choose{Inlay.Divider}RB for defaults{Inlay.Divider}A to finish"
                 :$"Arrows to choose{Inlay.Divider}Backspace resets{Inlay.Divider}Enter to finish";

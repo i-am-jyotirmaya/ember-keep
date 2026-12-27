@@ -12,7 +12,7 @@ namespace Emberkeep
         };
 
         internal static string Hint(int region) => region switch {
-            0=>"Free one twin to recharge the shield.",
+            0=>"Free a twin for eggs and a fresh shield.",
             1=>"Reflect a vent to crack the armor.",
             2=>"Dodge the ice fan. Returns give fire eggs.",
             3=>"Reflect the stone before the roots split.",
@@ -43,7 +43,9 @@ namespace Emberkeep
             if(Mission.region==0)
             {
                 Cooldown=0;
-                Tell("SHIELD READY");
+                int supply=Min(3,Capacity-Eggs);
+                Eggs+=supply;
+                Tell(supply>0?$"SHIELD +{supply} EGGS":"SHIELD READY");
                 Signal?.Invoke(Cue.Sixth,Lead.Face);
                 return;
             }

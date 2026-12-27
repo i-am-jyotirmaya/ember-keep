@@ -113,10 +113,7 @@ namespace Emberkeep
             Label(toastLabel,21,0,430,49,25);
             toastLabel.color=C(Gold);
             toast.gameObject.SetActive(false);
-            preview=new OutfitPreview(hud,player,purse,selected=>{
-                dialog.gameObject.SetActive(true);
-                Select(selected);
-            },sound);
+            preview=new OutfitPreview(hud,player,purse,sound);
             SetBook(book);
         }
 
@@ -151,7 +148,8 @@ namespace Emberkeep
             var skin=ProgressBook.Skins[id];
             var disk=Art(parent,hud.effects.disc,"Portrait",0,0,62,62,skin.barrel).rectTransform;
             Art(disk,hud.effects.ring,"Rim",0,0,62,62,skin.trim);
-            Art(disk,Resources.Load<Texture>($"Emberkeep/Outfits/{id}_Portrait"),"Headgear",0,2,73,73);
+            string folder=player.seated?"Emberkeep/Outfits/V2":"Emberkeep/Outfits";
+            Art(disk,Resources.Load<Texture>($"{folder}/{id}_Portrait"),"Headgear",0,2,73,73);
             return disk;
         }
 
@@ -277,7 +275,7 @@ namespace Emberkeep
                 else
                 {
                     c.title.text=ProgressBook.Skins[i].name.ToUpperInvariant();
-                    c.status.text=book.Skin==i?"Equipped":available?"Owned":$"Locked{Divider}{ProgressBook.Price(i)} diamonds";
+                    c.status.text=book.Skin==i?"Equipped":available?"Owned":$"{ProgressBook.Price(i)} diamonds";
                 }
             }
 
@@ -303,7 +301,7 @@ namespace Emberkeep
             else
             {
                 bool owned=book.HasSkin(index);
-                command="PREVIEW";
+                command=owned?"PREVIEW":"PREVIEW & BUY";
                 detail.text=owned?"Turn Pip and inspect the cannon and shield":
                     ProgressBook.Awards[index].task+" to unlock for free.";
             }
@@ -329,9 +327,14 @@ namespace Emberkeep
             else
             {
                 dialog.gameObject.SetActive(false);
-                preview.Show(book,index);
+                PreviewSkin(index,selected=>{
+                    dialog.gameObject.SetActive(true);
+                    Select(selected);
+                });
             }
         }
+
+        internal void PreviewSkin(int id,Action<int> back) => preview.Show(book,id,back);
 
         void Back()
         {
@@ -367,6 +370,7 @@ namespace Emberkeep
             if(page==Page.Collection)
             {
                 toast.gameObject.SetActive(false);
+                if(preview.Visible) { preview.Render(width,dt); return; }
                 var available=new Vector2(w,900-top*2);
                 if(available!=bounds) Resize(available);
                 this.paused=paused;
@@ -377,12 +381,11 @@ namespace Emberkeep
                     SelectTab(Levels);
                 }
                 else if(this.touch!=touch) { this.touch=touch; Refresh(); }
-                if(preview.Visible) preview.Render(width,dt);
                 return;
             }
+            if(preview.Visible) preview.Hide();
             if(panel.activeSelf)
             {
-                if(preview.Visible) preview.Hide();
                 dialog.gameObject.SetActive(true);
                 panel.SetActive(false);
             }

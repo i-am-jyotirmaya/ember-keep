@@ -6,8 +6,15 @@ namespace Emberkeep
     internal sealed partial class Siege
     {
         internal Mission Mission { get; private set; }
-        internal bool Expedition => Mission.watch || Mission.number>8;
+        internal bool Expedition => Escorting || Mission.watch || Mission.number>8;
         internal int RoundAccuracy => roundFired==0?0:RoundToInt(100f*roundHits/roundFired);
+        internal bool StarStage => Escorting || !Practice && !Mission.watch && Mission.stage+1==SkyRoute.Stages(Mission.number-1);
+        internal StarGoal SavedGoals => StarStage && profile!=null?
+            Escorting?profile.EscortGoals(Mission.region):profile.Goals(Mission.number-1):StarGoal.None;
+        internal StarGoal CurrentGoals =>
+            (Phase is Phase.Falling or Phase.Forge or Phase.Victory?StarGoal.Win:StarGoal.None) |
+            ((Escorting?Rescued==3:RoundAccuracy>=SkyProgress.StarAccuracy)?StarGoal.Accuracy:StarGoal.None) |
+            ((Escorting?Interrupts>=2:!Revived && Health>=SkyProgress.StarHearts)?StarGoal.Hearts:StarGoal.None);
         internal bool Claimed;
         internal int LostHens { get; private set; }
         internal int Needed => Mission.trial==Trial.Mirror?Max(0,2-Returns):0;
@@ -18,6 +25,9 @@ namespace Emberkeep
         internal bool Armored => Mission.trial is Trial.Armor or Trial.Crown && armorTime<=0 &&
             !(StoryBoss && Mission.region==7 && finalPhase);
         internal string RuleLabel => (StoryBoss?BossStatus:null) ?? Mission.trial switch {
+            Trial.Escort=>$"SAFE  {Rescued}/3    LOST  {LostHens}",
+            Trial.Bells=>BellEcho>0?"NEXT NOTE":BellFreeze>0?$"FROZEN   {CeilToInt(BellFreeze)}s":"REFLECT TO FREEZE",
+            Trial.Linked=>ShieldLabel,
             Trial.Nest=>$"FLOCK LOST   {LostHens} / 6",
             Trial.Mirror=>Needed>0?$"REFLECT   {2-Needed} / 2":"CHAIN BROKEN",
             Trial.Tide=>Elements.Name(Resonance)+"   x2",
@@ -30,18 +40,18 @@ namespace Emberkeep
         readonly WatchRun run;
         int hazardIndex, protection;
         float nextHazard, armorTime, nextAssist;
-        bool finalPhase;
+        bool finalPhase,streak;
         int Rank(Gear slot) => profile?.Rank(slot)??0;
         int Perk(Boon boon) => run?.Level(boon)??0;
         float Respawn => SpawnInterval-.7f*Rank(Gear.Companion);
         int StartingEggs => Min(Capacity,5+extraAmmo+2*Rank(Gear.Basket)+(run?.extraEggs??0));
-        internal bool NestLost => Mission.trial==Trial.Nest && LostHens>=6;
+        internal bool NestLost => Escorting?LostHens>=2: Mission.trial==Trial.Nest && LostHens>=6;
 
         void Rules(int round)
         {
             Mission=expedition??SkyRoute.All[round];
             protection=Rank(Gear.Armor);
-            Claimed=finalPhase=false;
+            Claimed=finalPhase=streak=false;
             Notes=noteCount=0;
             PhasePulse=0;
             LostHens=hazardIndex=0;
@@ -49,6 +59,25 @@ namespace Emberkeep
             nextAssist=4;
             armorTime=0;
             if(run!=null) Health=run.health;
+        }
+
+        void FollowUp(Shot shot)
+        {
+            // These trials add a second marked lane to a signature attack.
+            // The second shot uses the same release position and stays fixed.
+            bool spread=Mission.trial is Trial.Vents or Trial.Surge or Trial.Storm;
+            bool echo=Mission.trial is Trial.Frost or Trial.Roots or Trial.Tide;
+            if(!spread && !echo) return;
+            // Hail already comes as a series. Vary the single-shot signatures.
+            if(shot.technique==Technique.Hail) return;
+            float direction=shot.target>(left+right)*.5f?-1:1;
+            shot.target+=direction*(right-left)*(spread?.27f:.19f);
+            shot.spread=-shot.spread;
+            // A secondary stone marks a second lane but must not produce two
+            // additional ground waves on top of the primary split.
+            shot.echo=!Mission.watch;
+            if(echo) shot.duration+=.65f;
+            Shots.Add(shot);
         }
 
         void Hazards(float dt)
@@ -78,6 +107,13 @@ namespace Emberkeep
                 nextAssist+=7;
             }
             if(StoryBoss || Elapsed<nextHazard) return;
+            // Avoid stacking an independent quake on a telegraphed rock or its waves.
+            if(Mission.trial==Trial.Roots && !Mission.watch &&
+                (Lead.WindingUp || Shots.Exists(s=>s.technique is Technique.Fault or Technique.GroundWave)))
+            {
+                nextHazard=Elapsed+1.2f;
+                return;
+            }
             var technique=Mission.trial switch {
                 Trial.Vents=>Technique.Inferno,
                 Trial.Frost=>Technique.Hail,
@@ -109,7 +145,23 @@ namespace Emberkeep
                 Eggs+=amount;
                 if(amount>0) Tell("FIRE EGGS   +"+amount);
             }
-            if(Mission.trial==Trial.Ration) Eggs=Min(Capacity,Eggs+3);
+            if(Mission.trial is Trial.Ration or Trial.Refill)
+            {
+                int gain=Min(3,Capacity-Eggs);
+                Eggs+=gain;
+                if(gain>0) Tell(gain==1?"REFLECT +1 EGG":$"REFLECT +{gain} EGGS");
+            }
+        }
+
+        void CheckStreak(bool hit)
+        {
+            if(Mission.trial!=Trial.Streak) return;
+            streak=hit && !streak;
+            if(hit && !streak && !EggsFull)
+            {
+                Eggs++;
+                Tell("STREAK +1 EGG");
+            }
         }
 
         int ShellDamage(Element element)
