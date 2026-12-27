@@ -215,3 +215,11 @@ The test player writes screenshots into `Builds/Test` and quits with status 0 fo
 - The CLI workflow follows `integration-advanced.md`, `playmode-verification-loop.md` and `unity-cli-commands.md`.
 - Pipeline 1.2.0 references include `connectivity.md` and the command pages `scripts.md`, `build-and-compilation.md`, `editor-lifecycle-and-observability.md`, `scenes.md`, `gameobjects-and-components.md`, `prefabs.md`, `assets-and-files.md`, `capture.md` and `runtime.md`.
 - The Canvas follows `ugui-skill.md`, `ui-visual-design.md` and the local uGUI 2.7.0 pages `UICanvas.md`, `HOWTO-UIMultiResolution.md`, `script-CanvasScaler.md`, `UIBasicLayout.md`, `class-RectTransform.md`, `EventSystem.md`, `InputModules.md`, `script-GraphicRaycaster.md`, `script-SafeArea.md` and `TextMeshPro/index.md`.
+
+## Studio website preview
+
+Use Node 22+ from the repository root. Run `node Tools/preview.mjs` and visit http://127.0.0.1:3182/ for Firebase-style clean URLs. The HTML fragments in Website are assembled by the existing predeploy script, including the unchanged Android policy from Documentation/PlayStore. Preview the compiled hosting-dist folder, never the repository root. No Firebase credentials are needed. Run `node Tools/test-site.mjs` to verify links, policies and all four release states.
+
+Squeak Springs defaults to **Public Beta**. The home page and game page open [Squeak Springs](https://squeak.littlehavocgames.com/) in a new tab. The mobile play QR code uses the same URL. Set `SPRINGS_STATE` to **Coming Soon** or **Private Playtest** to disable play links and omit the QR code. The Android test link targets the existing GitHub release. No store availability is implied.
+
+The dragon screenshots, key art and gallery come from Ember Keep. The duel preview is a smaller copy of Documentation/ReleasePreview.mp4. Squeak Springs contributes the spring environments, sprite sheet, screenshots, precision demo and Lilita One with its license. The site has no external analytics, live game backend or automatic deployment.
