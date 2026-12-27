@@ -390,7 +390,9 @@ namespace Emberkeep
                 panel.SetActive(false);
             }
             bool battle=hud.panels[(int)ScreenPanel.Battle].activeSelf;
-            if(page is Page.Pause or Page.Guide or Page.Controls or Page.Story)
+            // Daily progress and the replay shortcut own the top of the
+            // results screen. Resume the award timer after leaving it.
+            if(page is Page.Pause or Page.Guide or Page.Controls or Page.Story or Page.Upgrade or Page.Result)
             {
                 toast.gameObject.SetActive(false);
                 return;

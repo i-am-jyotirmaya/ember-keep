@@ -92,7 +92,7 @@ Compare the SM-X700 Study title screen [before the grading fix](PipV2/TabletBefo
 
 The Test player compiles with `EMBERKEEP_CINDER_FIRST`, `EMBERKEEP_REMINDER_TEST` and `EMBERKEEP_TEST_SHOP`. It shares the Cinder opening with the closed build while keeping the Study recorder out of the player. Run `python3 Tools/check_test_ads.py --offline Builds/Android/Emberkeep-TestShop.apk` to repeat the 15 offline checks.
 
-The automated Mac player passed both runs on 27 December 2026. At 1280 × 720 it finished with 82% accuracy and 12 reflections. At 2160 × 1080 it finished with 81% accuracy and 11 reflections. Both runs passed the navigation, combat, pause, victory, defeat and restart checks.
+The automated Mac player passed both runs on 27 December 2026. At 1280 × 720 it finished with 83% accuracy and 12 reflections. At 2160 × 1080 it finished with 81% accuracy and 11 reflections. Both runs passed the navigation, combat, pause, victory, defeat and restart checks. The first captures showed an award obscuring daily progress. Awards now pause on upgrade and result panels. A second visual check confirmed the daily goal remained visible after an upgrade, a win and a defeat.
 
 ### Earlier asset checks
 
